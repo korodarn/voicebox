@@ -93,8 +93,6 @@ class VelvetTTSBackend:
     def _load_model_sync(self, model_size: str) -> None:
         from huggingface_hub import hf_hub_download
 
-        from ..utils.hf_progress import is_offline_mode
-
         _ensure_llama_cpp_stub()
         from velvet_tts import VelvetTTS
 
@@ -107,7 +105,6 @@ class VelvetTTSBackend:
             bundle_path = hf_hub_download(
                 repo_id=VELVET_HF_REPO,
                 filename=_BUNDLE_FILES[model_size],
-                local_files_only=is_offline_mode(),
             )
             logger.info("Loading VelvetVoice (%s) on %s...", model_size, device)
             cpu_threads = min(os.cpu_count() or 4, 8)

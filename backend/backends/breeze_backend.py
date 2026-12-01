@@ -77,7 +77,6 @@ class BreezeTTSBackend:
         from huggingface_hub import snapshot_download
         from transformers import AutoTokenizer
 
-        from ..utils.hf_progress import is_offline_mode
         from ..vendor.breeze_tts.breeze_infer.runtime import (
             load_runtime,
             update_generation_config_for_breeze,
@@ -95,12 +94,7 @@ class BreezeTTSBackend:
         progress_name = f"breeze-tts-2-{model_size}"
 
         with model_load_progress(progress_name, is_cached):
-            ckpt_dir = Path(
-                snapshot_download(
-                    repo_id=BREEZE_HF_REPO,
-                    local_files_only=is_offline_mode(),
-                )
-            )
+            ckpt_dir = Path(snapshot_download(repo_id=BREEZE_HF_REPO))
             logger.info("Loading Breeze TTS 2 (%s) on %s from %s", model_size, device, ckpt_dir)
 
             if device.startswith("cuda"):
