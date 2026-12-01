@@ -995,6 +995,37 @@ class ApiClient {
   async disconnectCloud(): Promise<CloudStatus> {
     return this.request<CloudStatus>('/cloud/disconnect', { method: 'POST' });
   }
+
+  // Benchmarks (multi-engine comparison & dataset export)
+  async createBenchmark(data: import('./types').BenchmarkCreateRequest): Promise<import('./types').BenchmarkRunResponse> {
+    return this.request<import('./types').BenchmarkRunResponse>('/benchmarks', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async listBenchmarks(limit = 20, offset = 0): Promise<import('./types').BenchmarkRunResponse[]> {
+    return this.request<import('./types').BenchmarkRunResponse[]>(
+      `/benchmarks?limit=${limit}&offset=${offset}`,
+    );
+  }
+
+  async getBenchmark(benchmarkId: string): Promise<import('./types').BenchmarkRunResponse> {
+    return this.request<import('./types').BenchmarkRunResponse>(`/benchmarks/${benchmarkId}`);
+  }
+
+  async deleteBenchmark(benchmarkId: string): Promise<{ message: string }> {
+    return this.request<{ message: string }>(`/benchmarks/${benchmarkId}`, {
+      method: 'DELETE',
+    });
+  }
+
+  getBenchmarkExportUrl(
+    benchmarkId: string,
+    format: 'zip' | 'jsonl' | 'csv' | 'markdown' = 'zip',
+  ): string {
+    return `${this.getBaseUrl()}/benchmarks/${benchmarkId}/export?format=${format}`;
+  }
 }
 
 export const apiClient = new ApiClient();

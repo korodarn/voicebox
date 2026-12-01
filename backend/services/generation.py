@@ -44,6 +44,29 @@ def release_generation_memory(tts_model) -> None:
         logging.getLogger(__name__).debug("post-generation cache cleanup failed: %s", e)
 
 
+def _reset_peak_vram() -> None:
+    """Reset CUDA peak memory stats if CUDA is available."""
+    try:
+        import torch
+
+        if torch.cuda.is_available():
+            torch.cuda.reset_peak_memory_stats()
+    except Exception:
+        pass
+
+
+def _get_peak_vram_mb() -> float | None:
+    """Return peak CUDA memory allocated in MiB, or None if unavailable."""
+    try:
+        import torch
+
+        if torch.cuda.is_available():
+            return round(torch.cuda.max_memory_allocated() / (1024 * 1024), 2)
+    except Exception:
+        pass
+    return None
+
+
 async def run_generation(
     *,
     generation_id: str,
@@ -60,6 +83,8 @@ async def run_generation(
     max_chunk_chars: Optional[int] = None,
     crossfade_ms: Optional[int] = None,
     version_id: Optional[str] = None,
+    unload_before: bool = False,
+    unload_after: bool = False,
 ) -> None:
     """Execute TTS inference and persist the result.
 
@@ -81,12 +106,20 @@ async def run_generation(
     started = time.monotonic()
 
     try:
+        if unload_before:
+            from ..backends import unload_all_loaded_models
+
+            await asyncio.to_thread(unload_all_loaded_models)
+
         tts_model = get_tts_backend_for_engine(engine)
+        _reset_peak_vram()
 
         if not tts_model.is_loaded():
             await history.update_generation_status(generation_id, "loading_model", bg_db)
 
+        load_started = time.monotonic()
         await load_engine_model(engine, model_size)
+        model_load_seconds = round(time.monotonic() - load_started, 4)
 
         voice_prompt = await profiles.create_voice_prompt_for_profile(
             profile_id,
@@ -111,6 +144,7 @@ async def run_generation(
         if crossfade_ms is not None:
             gen_kwargs["crossfade_ms"] = crossfade_ms
 
+        synth_started = time.monotonic()
         audio, sample_rate = await generate_chunked_for_engine(
             tts_model,
             text,
@@ -118,6 +152,9 @@ async def run_generation(
             engine=engine,
             **gen_kwargs,
         )
+        synthesis_seconds = round(time.monotonic() - synth_started, 4)
+        peak_vram_mb = _get_peak_vram_mb()
+        device_str = str(getattr(tts_model, "device", "cpu"))
 
         # --- Normalize (generate and regenerate always; retry skips) -----
         if normalize or mode == "regenerate":
@@ -152,7 +189,18 @@ async def run_generation(
                 db=bg_db,
             )
 
-        _record_generation_time(generation_id, time.monotonic() - started, bg_db)
+        rtf = round(synthesis_seconds / duration, 4) if duration > 0 else None
+        _record_generation_metrics(
+            generation_id=generation_id,
+            total_seconds=time.monotonic() - started,
+            model_load_seconds=model_load_seconds,
+            synthesis_seconds=synthesis_seconds,
+            rtf=rtf,
+            peak_vram_mb=peak_vram_mb,
+            sample_rate=int(sample_rate),
+            device=device_str,
+            db=bg_db,
+        )
         await history.update_generation_status(
             generation_id=generation_id,
             status="completed",
@@ -183,21 +231,43 @@ async def run_generation(
     finally:
         task_manager.complete_generation(generation_id)
         bg_db.close()
+        if unload_after and tts_model is not None:
+            try:
+                tts_model.unload_model()
+            except Exception as e:
+                logging.getLogger(__name__).debug("post-generation unload failed: %s", e)
         release_generation_memory(tts_model)
 
 
-def _record_generation_time(generation_id: str, seconds: float, db) -> None:
-    """Store how long the run took. Timing is informational, so failures are only logged."""
+def _record_generation_metrics(
+    *,
+    generation_id: str,
+    total_seconds: float,
+    model_load_seconds: float | None,
+    synthesis_seconds: float | None,
+    rtf: float | None,
+    peak_vram_mb: float | None,
+    sample_rate: int | None,
+    device: str | None,
+    db,
+) -> None:
+    """Store timing, RTF, and VRAM metrics. Failures are only logged."""
     from ..database import Generation as DBGeneration
 
     try:
         gen = db.query(DBGeneration).filter_by(id=generation_id).first()
         if gen is not None:
-            gen.generation_seconds = round(seconds, 1)
+            gen.generation_seconds = round(total_seconds, 1)
+            gen.model_load_seconds = model_load_seconds
+            gen.synthesis_seconds = synthesis_seconds
+            gen.rtf = rtf
+            gen.peak_vram_mb = peak_vram_mb
+            gen.sample_rate = sample_rate
+            gen.device = device
             db.commit()
     except Exception:
         db.rollback()
-        logging.getLogger(__name__).warning("Could not record generation time", exc_info=True)
+        logging.getLogger(__name__).warning("Could not record generation metrics", exc_info=True)
 
 
 def _notify_speak_end(generation_id: str, *, status: str) -> None:

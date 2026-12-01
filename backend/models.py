@@ -11,7 +11,7 @@ from .utils.capture_chords import (
     default_toggle_to_talk_chord,
 )
 
-GenerationSource = Literal["mcp", "rest", "manual", "import", "personality_speak"]
+GenerationSource = Literal["mcp", "rest", "manual", "import", "personality_speak", "benchmark"]
 
 
 class VoiceProfileCreate(BaseModel):
@@ -85,9 +85,9 @@ class GenerationRequest(BaseModel):
     text: str = Field(..., min_length=1, max_length=50000)
     language: str = Field(default="en", pattern="^(zh|en|ja|ko|de|fr|ru|pt|es|it|he|ar|da|el|fi|hi|ms|nl|no|pl|sv|sw|tr)$")
     seed: Optional[int] = Field(None, ge=0)
-    model_size: Optional[str] = Field(default="1.7B", pattern="^(1\\.7B|0\\.6B|1B|3B)$")
+    model_size: Optional[str] = Field(default="1.7B", pattern="^(1\\.7B|0\\.6B|1B|3B|eager|fast|small|mini)$")
     instruct: Optional[str] = Field(None, max_length=500)
-    engine: Optional[str] = Field(default=None, pattern="^(qwen|qwen_custom_voice|qwen_voice_design|luxtts|chatterbox|chatterbox_turbo|tada|kokoro|omnivoice)$")
+    engine: Optional[str] = Field(default=None, pattern="^(qwen|qwen_custom_voice|qwen_voice_design|luxtts|chatterbox|chatterbox_turbo|tada|kokoro|omnivoice|breeze|velvet)$")
     personality: bool = Field(
         default=False,
         description="When true and the profile has a personality prompt, the input text is rewritten in-character before TTS.",
@@ -128,6 +128,15 @@ class GenerationResponse(BaseModel):
     error: Optional[str] = None
     is_favorited: bool = False
     source: GenerationSource = "manual"
+    generation_seconds: Optional[float] = None
+    benchmark_run_id: Optional[str] = None
+    model_load_seconds: Optional[float] = None
+    synthesis_seconds: Optional[float] = None
+    rtf: Optional[float] = None
+    peak_vram_mb: Optional[float] = None
+    sample_rate: Optional[int] = None
+    device: Optional[str] = None
+    is_warmup: bool = False
     created_at: datetime
     versions: Optional[List["GenerationVersionResponse"]] = None
     active_version_id: Optional[str] = None
@@ -1033,3 +1042,56 @@ class SetupCheckResponse(BaseModel):
     tiers: List[SetupTier]
     recommended_tier: Optional[str] = None
     checked_at: datetime
+
+
+class BenchmarkModelTarget(BaseModel):
+    """A single (engine, model_size) target in a benchmark matrix."""
+
+    engine: str = Field(..., min_length=1, max_length=64)
+    model_size: Optional[str] = Field(default=None, max_length=64)
+
+
+class BenchmarkCreateRequest(BaseModel):
+    """Request to enqueue a sequential multi-engine benchmark run."""
+
+    name: Optional[str] = Field(None, max_length=200)
+    profile_id: str
+    text: str = Field(..., min_length=1, max_length=50000)
+    language: str = Field(
+        default="en",
+        pattern="^(zh|en|ja|ko|de|fr|ru|pt|es|it|he|ar|da|el|fi|hi|ms|nl|no|pl|sv|sw|tr)$",
+    )
+    seed: Optional[int] = Field(None, ge=0)
+    instruct: Optional[str] = Field(None, max_length=500)
+    normalize: bool = Field(default=True)
+    warmup: bool = Field(
+        default=False,
+        description="When true, runs one untimed warmup pass before the timed pass for each model.",
+    )
+    unload_between_models: bool = Field(
+        default=True,
+        description="When true, unloads models between matrix entries to isolate VRAM and prevent OOMs.",
+    )
+    models: List[BenchmarkModelTarget] = Field(..., min_length=1)
+
+
+class BenchmarkRunResponse(BaseModel):
+    """Benchmark run metadata plus its child generations."""
+
+    id: str
+    name: Optional[str] = None
+    profile_id: str
+    text: str
+    language: str
+    seed: Optional[int] = None
+    instruct: Optional[str] = None
+    normalize: bool = True
+    warmup: bool = False
+    unload_between_models: bool = True
+    status: str
+    models: List[BenchmarkModelTarget]
+    generations: List[GenerationResponse] = Field(default_factory=list)
+    created_at: datetime
+
+    class Config:
+        from_attributes = True

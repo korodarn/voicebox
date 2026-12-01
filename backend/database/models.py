@@ -85,6 +85,36 @@ class Generation(Base):
     # Seconds the last successful run took, from leaving the queue to saved
     # audio (includes loading the model when it had to be loaded).
     generation_seconds = Column(Float, nullable=True)
+    # Detailed benchmark metrics (populated on all runs, grouped when part of a
+    # BenchmarkRun).
+    benchmark_run_id = Column(String, ForeignKey("benchmark_runs.id"), nullable=True, index=True)
+    model_load_seconds = Column(Float, nullable=True)
+    synthesis_seconds = Column(Float, nullable=True)
+    rtf = Column(Float, nullable=True)
+    peak_vram_mb = Column(Float, nullable=True)
+    sample_rate = Column(Integer, nullable=True)
+    device = Column(String, nullable=True)
+    is_warmup = Column(Boolean, default=False)
+    created_at = Column(DateTime, default=lambda: datetime.now(UTC), index=True)
+
+
+class BenchmarkRun(Base):
+    """A sequential multi-engine benchmark / dataset generation run."""
+
+    __tablename__ = "benchmark_runs"
+
+    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    name = Column(String, nullable=True)
+    profile_id = Column(String, ForeignKey("profiles.id"), nullable=False, index=True)
+    text = Column(Text, nullable=False)
+    language = Column(String, default="en")
+    seed = Column(Integer, nullable=True)
+    instruct = Column(Text, nullable=True)
+    normalize = Column(Boolean, default=True)
+    warmup = Column(Boolean, default=False)
+    unload_between_models = Column(Boolean, default=True)
+    status = Column(String, default="queued", index=True)
+    models_json = Column(Text, nullable=False)
     created_at = Column(DateTime, default=lambda: datetime.now(UTC), index=True)
 
 

@@ -13,3 +13,9 @@ hume-tada
 # omnivoice requires transformers>=5.3; the one class it needs from 5.x is
 # vendored under backend/vendor/.
 omnivoice
+# pocket-tts (backbone for VelvetVoice) pins numpy>=2, while our stack
+# pins numpy<2.0 (verified at runtime with numpy 1.26.4).
+pocket-tts
+# velvet_tts pulls unpinned pedalboard (>=0.9.21 SIGILLs on non-AVX-512 CPUs)
+# and llama-cpp-python (only used for optional text normalizer).
+velvet_tts @ git+https://github.com/ysharma3501/VelvetVoice.git

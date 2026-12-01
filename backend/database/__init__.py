@@ -8,6 +8,7 @@ without changing any importers.
 from .models import (
     Base,
     AudioChannel,
+    BenchmarkRun,
     Capture,
     CaptureSettings,
     ChannelDeviceMapping,
@@ -31,6 +32,7 @@ __all__ = [
     # Models
     "Base",
     "AudioChannel",
+    "BenchmarkRun",
     "Capture",
     "CaptureSettings",
     "ChannelDeviceMapping",

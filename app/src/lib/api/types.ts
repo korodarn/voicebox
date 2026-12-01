@@ -70,7 +70,7 @@ export interface GenerationRequest {
   text: string;
   language: LanguageCode;
   seed?: number;
-  model_size?: '1.7B' | '0.6B' | '1B' | '3B';
+  model_size?: '1.7B' | '0.6B' | '1B' | '3B' | 'eager' | 'fast' | 'small' | 'mini';
   engine?:
     | 'qwen'
     | 'qwen_custom_voice'
@@ -80,7 +80,9 @@ export interface GenerationRequest {
     | 'chatterbox_turbo'
     | 'tada'
     | 'kokoro'
-    | 'omnivoice';
+    | 'omnivoice'
+    | 'breeze'
+    | 'velvet';
   instruct?: string;
   /** When true and the profile has a personality prompt, input text is rewritten in-character before TTS. */
   personality?: boolean;
@@ -114,7 +116,7 @@ export interface GenerationResponse {
   instruct?: string;
   engine?: string;
   model_size?: string;
-  status: 'loading_model' | 'generating' | 'completed' | 'failed';
+  status: 'queued' | 'loading_model' | 'generating' | 'completed' | 'failed';
   error?: string;
   is_favorited?: boolean;
   created_at: string;
@@ -124,6 +126,14 @@ export interface GenerationResponse {
   generation_seconds?: number | null;
   /** Jobs ahead of this one in the generation queue; 0 while running. */
   queue_position?: number | null;
+  benchmark_run_id?: string | null;
+  model_load_seconds?: number | null;
+  synthesis_seconds?: number | null;
+  rtf?: number | null;
+  peak_vram_mb?: number | null;
+  sample_rate?: number | null;
+  device?: string | null;
+  is_warmup?: boolean;
 }
 
 export interface HistoryQuery {
@@ -739,4 +749,39 @@ export interface SetupCheck {
   tiers: SetupTier[];
   recommended_tier: SetupTierId | null;
   checked_at: string;
+}
+
+export interface BenchmarkModelTarget {
+  engine: string;
+  model_size?: string | null;
+}
+
+export interface BenchmarkCreateRequest {
+  name?: string;
+  profile_id: string;
+  text: string;
+  language?: LanguageCode;
+  seed?: number;
+  instruct?: string;
+  normalize?: boolean;
+  warmup?: boolean;
+  unload_between_models?: boolean;
+  models: BenchmarkModelTarget[];
+}
+
+export interface BenchmarkRunResponse {
+  id: string;
+  name?: string | null;
+  profile_id: string;
+  text: string;
+  language: string;
+  seed?: number | null;
+  instruct?: string | null;
+  normalize: boolean;
+  warmup: boolean;
+  unload_between_models: boolean;
+  status: 'queued' | 'running' | 'completed' | 'partial' | 'failed';
+  models: BenchmarkModelTarget[];
+  generations: GenerationResponse[];
+  created_at: string;
 }

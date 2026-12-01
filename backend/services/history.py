@@ -102,6 +102,8 @@ async def create_generation(
     engine: Optional[str] = "qwen",
     model_size: Optional[str] = None,
     source: GenerationSource = "manual",
+    benchmark_run_id: Optional[str] = None,
+    is_warmup: bool = False,
 ) -> GenerationResponse:
     """
     Create a new generation history entry.
@@ -140,6 +142,8 @@ async def create_generation(
         model_size=model_size,
         status=status,
         source=source,
+        benchmark_run_id=benchmark_run_id,
+        is_warmup=is_warmup,
         created_at=datetime.now(UTC),
     )
 

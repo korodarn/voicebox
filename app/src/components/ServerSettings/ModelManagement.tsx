@@ -73,6 +73,14 @@ const MODEL_DESCRIPTIONS: Record<string, string> = {
     'Kokoro 82M by hexgrad. Tiny 82M-parameter TTS that runs at CPU realtime. Supports 8 languages with pre-built voice styles. Apache 2.0 licensed.',
   omnivoice:
     'OmniVoice by k2-fsa. Zero-shot voice cloning via a diffusion language model, plus attribute-based voice design (gender, age, pitch, accent). The model covers 600+ languages; Voicebox exposes the 23 in its own language list. 24kHz output. NON-COMMERCIAL: the weights are CC-BY-NC (code is Apache 2.0; the bundled Higgs Audio V2 codec is under the Boson community licence), so do not use output commercially.',
+  'breeze-tts-2-eager':
+    'Breeze TTS 2 (Eager) by BreezeBlue. Bilingual EN/ZH voice cloning, voice design, and voice direction with inline vocal events like (laugh)/(sigh). ~7.7 GiB VRAM in bfloat16. NON-COMMERCIAL: weights and outputs are for research and non-commercial use only.',
+  'breeze-tts-2-fast':
+    'Breeze TTS 2 (Fast CUDA Graphs) by BreezeBlue. Same model with CUDA-graph warmup for ultra-low latency (~14.4 GiB VRAM). NON-COMMERCIAL: weights and outputs are for research and non-commercial use only.',
+  'velvet-small':
+    'VelvetVoice Small by YatharthS. 1-step flow-matching TTS (~0.3B) for fast CPU and GPU voice cloning at 24kHz. CC-BY-4.0 weights.',
+  'velvet-mini':
+    'VelvetVoice Mini by YatharthS. Ultra-lightweight variant for low-RAM CPU voice cloning at 24kHz. CC-BY-4.0 weights.',
   'qwen-custom-voice-1.7B':
     'Qwen3-TTS CustomVoice 1.7B by Alibaba. 9 premium preset voices with instruct-based style control for tone, emotion, and prosody. Supports 10 languages.',
   'qwen-custom-voice-0.6B':
@@ -423,7 +431,9 @@ export function ModelManagement() {
         m.model_name.startsWith('chatterbox') ||
         m.model_name.startsWith('tada') ||
         m.model_name.startsWith('kokoro') ||
-        m.model_name.startsWith('omnivoice'),
+        m.model_name.startsWith('omnivoice') ||
+        m.model_name.startsWith('breeze-tts-2') ||
+        m.model_name.startsWith('velvet-'),
     ) ?? [];
   const whisperModels = modelStatus?.models.filter((m) => m.model_name.startsWith('whisper')) ?? [];
   const llmModels = modelStatus?.models.filter((m) => m.model_name.startsWith('qwen3-')) ?? [];

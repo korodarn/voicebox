@@ -82,6 +82,8 @@ const DEFAULT_ENGINE_OPTIONS = [
   { value: 'tada', label: 'TADA' },
   { value: 'kokoro', label: 'Kokoro 82M' },
   { value: 'omnivoice', label: 'OmniVoice (non-commercial)' },
+  { value: 'breeze', label: 'Breeze TTS 2 (non-commercial)' },
+  { value: 'velvet', label: 'VelvetVoice' },
 ] as const;
 
 function makeProfileSchema(t: (key: string) => string) {

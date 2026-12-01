@@ -65,6 +65,7 @@ MODEL_LICENCES: dict[str, bool] = {
     "Apache-2.0": True,
     "MIT": True,
     "Llama-3.2": True,
+    "CC-BY-4.0": True,
     "CC-BY-NC": False,
 }
 
@@ -264,6 +265,8 @@ TTS_ENGINES = {
     "tada": "TADA",
     "kokoro": "Kokoro",
     "omnivoice": "OmniVoice",
+    "breeze": "Breeze TTS 2",
+    "velvet": "VelvetVoice",
 }
 
 LLM_ENGINES = {
@@ -517,6 +520,48 @@ def _get_non_qwen_tts_configs() -> list[ModelConfig]:
                 "sw",
                 "tr",
             ],
+        ),
+        ModelConfig(
+            model_name="breeze-tts-2-eager",
+            display_name="Breeze TTS 2 (Eager, non-commercial)",
+            engine="breeze",
+            hf_repo_id="BreezeBlue/breeze-tts-2",
+            licence="CC-BY-NC",
+            model_size="eager",
+            size_mb=8000,
+            supports_instruct=True,
+            languages=["en", "zh"],
+        ),
+        ModelConfig(
+            model_name="breeze-tts-2-fast",
+            display_name="Breeze TTS 2 (Fast CUDA Graphs, non-commercial)",
+            engine="breeze",
+            hf_repo_id="BreezeBlue/breeze-tts-2",
+            licence="CC-BY-NC",
+            model_size="fast",
+            size_mb=8000,
+            supports_instruct=True,
+            languages=["en", "zh"],
+        ),
+        ModelConfig(
+            model_name="velvet-small",
+            display_name="VelvetVoice Small (Fast CPU/GPU)",
+            engine="velvet",
+            hf_repo_id="YatharthS/VelvetVoice",
+            licence="CC-BY-4.0",
+            model_size="small",
+            size_mb=650,
+            languages=["en"],
+        ),
+        ModelConfig(
+            model_name="velvet-mini",
+            display_name="VelvetVoice Mini (Ultra-lightweight)",
+            engine="velvet",
+            hf_repo_id="YatharthS/VelvetVoice",
+            licence="CC-BY-4.0",
+            model_size="mini",
+            size_mb=400,
+            languages=["en"],
         ),
     ]
 
@@ -1115,6 +1160,14 @@ def get_tts_backend_for_engine(engine: str) -> TTSBackend:
             from .omnivoice_backend import OmniVoiceBackend
 
             backend = OmniVoiceBackend()
+        elif engine == "breeze":
+            from .breeze_backend import BreezeTTSBackend
+
+            backend = BreezeTTSBackend()
+        elif engine == "velvet":
+            from .velvet_backend import VelvetTTSBackend
+
+            backend = VelvetTTSBackend()
         elif engine == "qwen_custom_voice":
             from .qwen_custom_voice_backend import QwenCustomVoiceBackend
 

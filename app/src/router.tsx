@@ -6,6 +6,7 @@ import {
   redirect,
 } from '@tanstack/react-router';
 import { AppFrame } from '@/components/AppFrame/AppFrame';
+import { BenchmarkTab } from '@/components/BenchmarkTab/BenchmarkTab';
 import { CapturesTab } from '@/components/CapturesTab/CapturesTab';
 import { EffectsTab } from '@/components/EffectsTab/EffectsTab';
 import { MainEditor } from '@/components/MainEditor/MainEditor';
@@ -142,6 +143,13 @@ const modelsRoute = createRoute({
   component: ModelsTab,
 });
 
+// Benchmarks route
+const benchmarksRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/benchmarks',
+  component: BenchmarkTab,
+});
+
 // Settings layout route (parent for sub-tabs)
 const settingsRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -215,6 +223,7 @@ const routeTree = rootRoute.addChildren([
   voicesRoute,
   effectsRoute,
   modelsRoute,
+  benchmarksRoute,
   settingsRoute.addChildren([
     settingsGeneralRoute,
     settingsGenerationRoute,

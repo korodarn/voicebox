@@ -189,6 +189,20 @@ def _migrate_generations(engine, inspector, tables: set[str]) -> None:
     if "generation_seconds" not in columns:
         _add_column(engine, "generations", "generation_seconds FLOAT", "generation_seconds")
 
+    benchmark_columns = [
+        ("benchmark_run_id", "benchmark_run_id VARCHAR"),
+        ("model_load_seconds", "model_load_seconds FLOAT"),
+        ("synthesis_seconds", "synthesis_seconds FLOAT"),
+        ("rtf", "rtf FLOAT"),
+        ("peak_vram_mb", "peak_vram_mb FLOAT"),
+        ("sample_rate", "sample_rate INTEGER"),
+        ("device", "device VARCHAR"),
+        ("is_warmup", "is_warmup BOOLEAN DEFAULT 0"),
+    ]
+    for col_name, col_sql in benchmark_columns:
+        if col_name not in columns:
+            _add_column(engine, "generations", col_sql, col_name)
+
 
 def _migrate_effect_presets(engine, inspector, tables: set[str]) -> None:
     if "effect_presets" not in tables:
@@ -343,6 +357,7 @@ def _migrate_add_indexes(engine, tables: set[str]) -> None:
         ("ix_generations_profile_id", "generations", "profile_id"),
         ("ix_generations_created_at", "generations", "created_at"),
         ("ix_generations_status", "generations", "status"),
+        ("ix_generations_benchmark_run_id", "generations", "benchmark_run_id"),
         # story_items — every story lookup filters by story_id; join on generation_id
         ("ix_story_items_story_id", "story_items", "story_id"),
         ("ix_story_items_generation_id", "story_items", "generation_id"),

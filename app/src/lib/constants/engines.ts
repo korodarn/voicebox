@@ -15,6 +15,7 @@ export const INSTRUCT_ENGINES: ReadonlySet<string> = new Set([
   'qwen_custom_voice',
   'qwen_voice_design',
   'omnivoice',
+  'breeze',
 ]);
 
 /** Whether the given engine should show and forward the instruct field. */
@@ -35,6 +36,10 @@ export function ttsModelName(engine: string | undefined, modelSize: string | und
       return 'qwen-voice-design-1.7B';
     case 'omnivoice':
       return 'omnivoice';
+    case 'breeze':
+      return modelSize === 'fast' ? 'breeze-tts-2-fast' : 'breeze-tts-2-eager';
+    case 'velvet':
+      return modelSize === 'mini' ? 'velvet-mini' : 'velvet-small';
     case 'qwen_custom_voice':
       return `qwen-custom-voice-${modelSize === '0.6B' ? '0.6B' : '1.7B'}`;
     default:

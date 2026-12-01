@@ -58,6 +58,30 @@ const ENGINE_OPTIONS = [
     engine: 'omnivoice',
     modelName: 'omnivoice',
   },
+  {
+    value: 'breeze:eager',
+    label: 'Breeze TTS 2 Eager (non-commercial)',
+    engine: 'breeze',
+    modelName: 'breeze-tts-2-eager',
+  },
+  {
+    value: 'breeze:fast',
+    label: 'Breeze TTS 2 Fast (CUDA Graphs, non-commercial)',
+    engine: 'breeze',
+    modelName: 'breeze-tts-2-fast',
+  },
+  {
+    value: 'velvet:small',
+    label: 'VelvetVoice Small',
+    engine: 'velvet',
+    modelName: 'velvet-small',
+  },
+  {
+    value: 'velvet:mini',
+    label: 'VelvetVoice Mini',
+    engine: 'velvet',
+    modelName: 'velvet-mini',
+  },
 ] as const;
 
 const ENGINE_DESCRIPTIONS: Record<string, string> = {
@@ -70,10 +94,12 @@ const ENGINE_DESCRIPTIONS: Record<string, string> = {
   tada: 'HumeAI, 700s+ coherent audio',
   kokoro: '82M params, CPU realtime, 8 langs',
   omnivoice: '23 languages, voice design. CC-BY-NC weights: non-commercial use only',
+  breeze: 'EN/ZH cloning, voice direction & vocal tags. Non-commercial weights only',
+  velvet: 'Lightweight 1-step flow-matching, fast CPU/GPU cloning',
 };
 
 /** Engines that only support English and should force language to 'en' on select. */
-const ENGLISH_ONLY_ENGINES = new Set(['luxtts', 'chatterbox_turbo']);
+const ENGLISH_ONLY_ENGINES = new Set(['luxtts', 'chatterbox_turbo', 'velvet']);
 
 /** Engines that support cloned (reference audio) profiles. */
 const CLONING_ENGINES = new Set([
@@ -83,6 +109,8 @@ const CLONING_ENGINES = new Set([
   'chatterbox_turbo',
   'tada',
   'omnivoice',
+  'breeze',
+  'velvet',
 ]);
 
 /** Engines that synthesise a voice from a written description. */
@@ -97,6 +125,8 @@ function getSelectValue(engine: string, modelSize?: string): string {
   if (engine === 'qwen') return `qwen:${modelSize || '1.7B'}`;
   if (engine === 'qwen_custom_voice') return `qwen_custom_voice:${modelSize || '1.7B'}`;
   if (engine === 'tada') return `tada:${modelSize || '1B'}`;
+  if (engine === 'breeze') return `breeze:${modelSize || 'eager'}`;
+  if (engine === 'velvet') return `velvet:${modelSize || 'small'}`;
   return engine;
 }
 

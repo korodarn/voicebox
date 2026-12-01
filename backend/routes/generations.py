@@ -78,7 +78,7 @@ async def generate_speech(
     if not profile:
         raise HTTPException(status_code=404, detail="Profile not found")
 
-    from ..backends import engine_has_model_sizes
+    from ..backends import engine_has_model_sizes, get_tts_model_configs
 
     engine = _resolve_generation_engine(data, profile)
     try:
@@ -86,7 +86,11 @@ async def generate_speech(
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
-    model_size = (data.model_size or "1.7B") if engine_has_model_sizes(engine) else None
+    if engine_has_model_sizes(engine):
+        valid_sizes = [c.model_size for c in get_tts_model_configs() if c.engine == engine]
+        model_size = data.model_size if data.model_size in valid_sizes else valid_sizes[0]
+    else:
+        model_size = None
 
     if data.require_downloaded:
         from ..services.readiness import require_speech_model_downloaded

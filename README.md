@@ -520,6 +520,10 @@ Voicebox's code is MIT, but each model's weights carry their own licence. Where 
 | TADA 3B Multilingual | Llama-3.2 | Yes | [HumeAI/tada-3b-ml](https://huggingface.co/HumeAI/tada-3b-ml) |
 | Kokoro 82M | Apache-2.0 | Yes | [hexgrad/Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) |
 | OmniVoice (Multilingual, non-commercial) | CC-BY-NC | No | [k2-fsa/OmniVoice](https://huggingface.co/k2-fsa/OmniVoice) |
+| Breeze TTS 2 (Eager, non-commercial) | CC-BY-NC | No | [BreezeBlue/breeze-tts-2](https://huggingface.co/BreezeBlue/breeze-tts-2) |
+| Breeze TTS 2 (Fast CUDA Graphs, non-commercial) | CC-BY-NC | No | [BreezeBlue/breeze-tts-2](https://huggingface.co/BreezeBlue/breeze-tts-2) |
+| VelvetVoice Small (Fast CPU/GPU) | CC-BY-4.0 | Yes | [YatharthS/VelvetVoice](https://huggingface.co/YatharthS/VelvetVoice) |
+| VelvetVoice Mini (Ultra-lightweight) | CC-BY-4.0 | Yes | [YatharthS/VelvetVoice](https://huggingface.co/YatharthS/VelvetVoice) |
 | Whisper Base | Apache-2.0 | Yes | [openai/whisper-base](https://huggingface.co/openai/whisper-base) |
 | Whisper Small | Apache-2.0 | Yes | [openai/whisper-small](https://huggingface.co/openai/whisper-small) |
 | Whisper Medium | Apache-2.0 | Yes | [openai/whisper-medium](https://huggingface.co/openai/whisper-medium) |

@@ -98,6 +98,8 @@ export const ENGINE_LANGUAGES: Record<string, readonly LanguageCode[]> = {
     'tr',
     'zh',
   ],
+  breeze: ['en', 'zh'],
+  velvet: ['en'],
 } as const;
 
 /** Helper: get language options for a given engine. */
