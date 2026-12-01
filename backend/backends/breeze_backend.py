@@ -98,9 +98,10 @@ class BreezeTTSBackend:
             logger.info("Loading Breeze TTS 2 (%s) on %s from %s", model_size, device, ckpt_dir)
 
             if device.startswith("cuda"):
+                cuda_device = "cuda:0" if device == "cuda" else device
                 tokenizer, model, audio_tokenizer = load_runtime(
                     ckpt_dir,
-                    device=device,
+                    device=cuda_device,
                     attn_implementation="eager",
                 )
             else:
