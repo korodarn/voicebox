@@ -95,6 +95,11 @@ class Generation(Base):
     sample_rate = Column(Integer, nullable=True)
     device = Column(String, nullable=True)
     is_warmup = Column(Boolean, default=False)
+    ttfa_seconds = Column(Float, nullable=True)
+    roundtrip_transcript = Column(Text, nullable=True)
+    wer = Column(Float, nullable=True)
+    cer = Column(Float, nullable=True)
+    whisper_model = Column(String, nullable=True)
     created_at = Column(DateTime, default=lambda: datetime.now(UTC), index=True)
 
 
@@ -105,7 +110,7 @@ class BenchmarkRun(Base):
 
     id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
     name = Column(String, nullable=True)
-    profile_id = Column(String, ForeignKey("profiles.id"), nullable=False, index=True)
+    profile_id = Column(String, ForeignKey("profiles.id"), nullable=True, index=True)
     text = Column(Text, nullable=False)
     language = Column(String, default="en")
     seed = Column(Integer, nullable=True)
@@ -113,6 +118,8 @@ class BenchmarkRun(Base):
     normalize = Column(Boolean, default=True)
     warmup = Column(Boolean, default=False)
     unload_between_models = Column(Boolean, default=True)
+    verify_with_whisper = Column(Boolean, default=False)
+    whisper_model = Column(String, default="turbo")
     status = Column(String, default="queued", index=True)
     models_json = Column(Text, nullable=False)
     created_at = Column(DateTime, default=lambda: datetime.now(UTC), index=True)

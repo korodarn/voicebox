@@ -9,10 +9,11 @@ Short text (≤ max_chunk_chars) uses the single-shot fast path with zero
 overhead.
 """
 
+import inspect
 import logging
 import re
 from collections.abc import Callable
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 
 import numpy as np
 
@@ -271,6 +272,7 @@ async def generate_chunked(
     trim_fn=None,
     runaway_detector=None,
     chunk_measure: ChunkMeasure = len,
+    on_first_audio_chunk: Optional[Callable[[], None]] = None,
 ) -> tuple[np.ndarray, int]:
     """Generate audio with automatic chunking for long text.
 
@@ -309,17 +311,26 @@ async def generate_chunked(
     -------
     (audio, sample_rate) : Tuple[np.ndarray, int]
     """
+    supports_ttfa_cb = (
+        on_first_audio_chunk is not None
+        and "on_first_audio_chunk" in inspect.signature(backend.generate).parameters
+    )
+
     async def generate_one(
         chunk_text: str,
         chunk_seed: int | None,
         retry_depth: int = 0,
     ) -> tuple[np.ndarray, int]:
+        extra_kwargs = (
+            {"on_first_audio_chunk": on_first_audio_chunk} if supports_ttfa_cb else {}
+        )
         chunk_audio, chunk_sr = await backend.generate(
             chunk_text,
             voice_prompt,
             language,
             chunk_seed,
             instruct,
+            **extra_kwargs,
         )
 
         if runaway_detector is not None and runaway_detector(chunk_audio, chunk_sr):
@@ -436,6 +447,7 @@ async def generate_chunked_for_engine(
     crossfade_ms: int = 50,
     trim_fn=None,
     runaway_detector=None,
+    on_first_audio_chunk: Optional[Callable[[], None]] = None,
 ) -> Tuple[np.ndarray, int]:
     """Generate audio using the chunk measurement policy for *engine*."""
     return await generate_chunked(
@@ -450,4 +462,5 @@ async def generate_chunked_for_engine(
         trim_fn=trim_fn,
         runaway_detector=runaway_detector,
         chunk_measure=chunk_measure_for_engine(engine),
+        on_first_audio_chunk=on_first_audio_chunk,
     )

@@ -114,7 +114,7 @@ const CLONING_ENGINES = new Set([
 ]);
 
 /** Engines that synthesise a voice from a written description. */
-export const DESIGN_ENGINES = new Set(['qwen_voice_design']);
+export const DESIGN_ENGINES = new Set(['qwen_voice_design', 'breeze']);
 
 function getAvailableOptions(selectedProfile?: VoiceProfileResponse | null) {
   if (!selectedProfile) return ENGINE_OPTIONS;
@@ -164,6 +164,20 @@ export function applyEngineSelection(form: UseFormReturn<GenerationFormValues>, 
         form.setValue('language', available[0]?.value ?? 'en');
       }
     }
+  } else if (value.startsWith('breeze:')) {
+    const [, modelSize] = value.split(':');
+    form.setValue('engine', 'breeze');
+    form.setValue('modelSize', modelSize as 'eager' | 'fast');
+    const currentLang = form.getValues('language');
+    const available = getLanguageOptionsForEngine('breeze');
+    if (!available.some((l) => l.value === currentLang)) {
+      form.setValue('language', available[0]?.value ?? 'en');
+    }
+  } else if (value.startsWith('velvet:')) {
+    const [, modelSize] = value.split(':');
+    form.setValue('engine', 'velvet');
+    form.setValue('modelSize', modelSize as 'small' | 'mini');
+    form.setValue('language', 'en');
   } else {
     form.setValue('engine', value as GenerationFormValues['engine']);
     form.setValue('modelSize', undefined as unknown as '1.7B' | '0.6B');

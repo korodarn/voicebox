@@ -70,8 +70,11 @@ import { SampleList } from './SampleList';
 const MAX_DESIGN_PROMPT_LENGTH = 500;
 /** Engines that can't be a default for a sample-based (cloned) profile. */
 const PRESET_ONLY_ENGINES = new Set(['kokoro', 'qwen_custom_voice', 'qwen_voice_design']);
-/** The engine a designed profile is created against. */
-const DESIGN_ENGINE = 'qwen_voice_design';
+/** Engines that support voice_type="designed". */
+const DESIGN_ENGINE_OPTIONS = [
+  { value: 'qwen_voice_design', label: 'Qwen VoiceDesign' },
+  { value: 'breeze', label: 'Breeze TTS 2 (non-commercial)' },
+] as const;
 const DEFAULT_ENGINE_OPTIONS = [
   { value: 'qwen', label: 'Qwen3-TTS' },
   { value: 'qwen_custom_voice', label: 'Qwen CustomVoice' },
@@ -163,6 +166,7 @@ export function ProfileForm() {
   const { toast } = useToast();
   const [voiceSource, setVoiceSource] = useState<'clone' | 'builtin' | 'design'>('clone');
   const [designPrompt, setDesignPrompt] = useState<string>('');
+  const [designEngine, setDesignEngine] = useState<string>('qwen_voice_design');
   const [sampleMode, setSampleMode] = useState<'upload' | 'record' | 'system'>('record');
   const [audioDuration, setAudioDuration] = useState<number | null>(null);
   const [isValidatingAudio, setIsValidatingAudio] = useState(false);
@@ -643,7 +647,7 @@ export function ProfileForm() {
           language: data.language,
           voice_type: 'designed' as VoiceType,
           design_prompt: trimmedDesign,
-          default_engine: DESIGN_ENGINE,
+          default_engine: designEngine || 'qwen_voice_design',
           personality: data.personality?.trim() ? data.personality.trim() : undefined,
         });
 
@@ -984,6 +988,24 @@ export function ProfileForm() {
                           <FormDescription>{t('profileForm.design.hint')}</FormDescription>
 
                           <FormItem>
+                            <FormLabel>{t('profileForm.fields.engine')}</FormLabel>
+                            <Select value={designEngine} onValueChange={setDesignEngine}>
+                              <FormControl>
+                                <SelectTrigger>
+                                  <SelectValue />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent>
+                                {DESIGN_ENGINE_OPTIONS.map((opt) => (
+                                  <SelectItem key={opt.value} value={opt.value}>
+                                    {opt.label}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </FormItem>
+
+                          <FormItem>
                             <FormLabel>{t('profileForm.fields.designPrompt')}</FormLabel>
                             <FormControl>
                               <Textarea
@@ -1013,7 +1035,10 @@ export function ProfileForm() {
                             <FormLabel>{t('profileForm.fields.engine')}</FormLabel>
                             <Select
                               value={selectedPresetEngine}
-                              onValueChange={setSelectedPresetEngine}
+                              onValueChange={(v) => {
+                                setSelectedPresetEngine(v);
+                                setSelectedPresetVoiceId('');
+                              }}
                             >
                               <FormControl>
                                 <SelectTrigger>
@@ -1023,6 +1048,7 @@ export function ProfileForm() {
                               <SelectContent>
                                 <SelectItem value="kokoro">Kokoro 82M</SelectItem>
                                 <SelectItem value="qwen_custom_voice">Qwen CustomVoice</SelectItem>
+                                <SelectItem value="velvet">VelvetVoice</SelectItem>
                               </SelectContent>
                             </Select>
                           </FormItem>

@@ -12,7 +12,7 @@ import logging
 import os
 import sys
 import types
-from typing import Optional, Tuple
+from typing import Callable, Optional, Tuple
 
 import numpy as np
 
@@ -31,6 +31,37 @@ _BUNDLE_FILES = {
     "small": "tts_backbone/velvet_small.pt",
     "mini": "tts_backbone/velvet_mini.pt",
 }
+
+# Bundled character voices in VelvetVoice (voice_id, display_name, gender, lang_code)
+VELVET_VOICES = [
+    ("alba", "Alba", "female", "en"),
+    ("anna", "Anna", "female", "en"),
+    ("azelma", "Azelma", "female", "en"),
+    ("bill_boerst", "Bill Boerst", "male", "en"),
+    ("caro_davy", "Caro Davy", "female", "en"),
+    ("charles", "Charles", "male", "en"),
+    ("cosette", "Cosette", "female", "en"),
+    ("daan", "Daan", "male", "en"),
+    ("eponine", "Eponine", "female", "en"),
+    ("estelle", "Estelle", "female", "en"),
+    ("eve", "Eve", "female", "en"),
+    ("fantine", "Fantine", "female", "en"),
+    ("george", "George", "male", "en"),
+    ("giovanni", "Giovanni", "male", "en"),
+    ("jane", "Jane", "female", "en"),
+    ("javert", "Javert", "male", "en"),
+    ("jean", "Jean", "male", "en"),
+    ("juergen", "Juergen", "male", "en"),
+    ("lola", "Lola", "female", "en"),
+    ("marius", "Marius", "male", "en"),
+    ("mary", "Mary", "female", "en"),
+    ("michael", "Michael", "male", "en"),
+    ("paul", "Paul", "male", "en"),
+    ("peter_yearsley", "Peter Yearsley", "male", "en"),
+    ("rafael", "Rafael", "male", "en"),
+    ("stuart_bell", "Stuart Bell", "male", "en"),
+    ("vera", "Vera", "female", "en"),
+]
 
 
 def _ensure_llama_cpp_stub() -> None:
@@ -149,6 +180,7 @@ class VelvetTTSBackend:
         language: str = "en",
         seed: Optional[int] = None,
         instruct: Optional[str] = None,
+        on_first_audio_chunk: Optional[Callable[[], None]] = None,
     ) -> Tuple[np.ndarray, int]:
         """Generate speech at 24 kHz using VelvetVoice."""
         if self.model is None:
@@ -159,6 +191,7 @@ class VelvetTTSBackend:
             text,
             voice_prompt,
             seed,
+            on_first_audio_chunk,
         )
 
     def _generate_sync(
@@ -166,6 +199,7 @@ class VelvetTTSBackend:
         text: str,
         voice_prompt: dict,
         seed: Optional[int],
+        on_first_audio_chunk: Optional[Callable[[], None]] = None,
     ) -> Tuple[np.ndarray, int]:
         voice_source = (voice_prompt or {}).get("ref_audio") or (voice_prompt or {}).get(
             "preset_voice_id"
@@ -175,6 +209,21 @@ class VelvetTTSBackend:
             self._active_voice = str(voice_source)
 
         effective_seed = seed if seed is not None else 101
+        if on_first_audio_chunk is not None and hasattr(self.model, "stream"):
+            chunks: list[np.ndarray] = []
+            fired = False
+            for chunk in self.model.stream(text, seed=effective_seed):
+                if not fired:
+                    fired = True
+                    on_first_audio_chunk()
+                chunks.append(
+                    chunk.detach().cpu().numpy().astype(np.float32, copy=False).reshape(-1)
+                )
+            sr = int(getattr(self.model, "stream_sample_rate", 24000))
+            if not chunks:
+                return np.zeros(0, dtype=np.float32), sr
+            return np.concatenate(chunks, axis=0).astype(np.float32, copy=False), sr
+
         result = self.model.generate([text], seed=effective_seed)
         audio = result.waveforms[0].detach().cpu().numpy().astype(np.float32, copy=False).reshape(-1)
         return audio, int(result.sample_rate)

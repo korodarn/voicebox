@@ -32,12 +32,21 @@ from . import history
 
 logger = logging.getLogger(__name__)
 
-CLONING_ENGINES = {"qwen", "luxtts", "chatterbox", "chatterbox_turbo", "tada", "omnivoice"}
+CLONING_ENGINES = {
+    "qwen",
+    "luxtts",
+    "chatterbox",
+    "chatterbox_turbo",
+    "tada",
+    "omnivoice",
+    "breeze",
+    "velvet",
+}
 
 # Engines that synthesise a voice from a natural-language description
 # (voice_type "designed") rather than from samples or a preset id.
 DEFAULT_DESIGN_ENGINE = "qwen_voice_design"
-DESIGN_ENGINES = {DEFAULT_DESIGN_ENGINE}
+DESIGN_ENGINES = {DEFAULT_DESIGN_ENGINE, "breeze"}
 
 
 def _profile_to_response(
@@ -85,6 +94,11 @@ def _get_preset_voice_ids(engine: str) -> set[str]:
         from ..backends.qwen_custom_voice_backend import QWEN_CUSTOM_VOICES
 
         return {voice_id for voice_id, _name, _gender, _lang, _desc in QWEN_CUSTOM_VOICES}
+
+    if engine == "velvet":
+        from ..backends.velvet_backend import VELVET_VOICES
+
+        return {voice_id for voice_id, _name, _gender, _lang in VELVET_VOICES}
 
     return set()
 

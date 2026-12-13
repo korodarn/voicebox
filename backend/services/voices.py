@@ -20,6 +20,7 @@ def engine_preset_voices() -> list[dict[str, Any]]:
     """Built-in voices of the preset engines, whether or not a profile uses them."""
     from ..backends.kokoro_backend import KOKORO_VOICES
     from ..backends.qwen_custom_voice_backend import QWEN_CUSTOM_VOICES
+    from ..backends.velvet_backend import VELVET_VOICES
 
     voices = [
         {"engine": "kokoro", "voice_id": vid, "name": name, "gender": gender, "language": lang, "description": None}
@@ -35,6 +36,17 @@ def engine_preset_voices() -> list[dict[str, Any]]:
             "description": desc,
         }
         for vid, name, gender, lang, desc in QWEN_CUSTOM_VOICES
+    )
+    voices.extend(
+        {
+            "engine": "velvet",
+            "voice_id": vid,
+            "name": name,
+            "gender": gender,
+            "language": lang,
+            "description": None,
+        }
+        for vid, name, gender, lang in VELVET_VOICES
     )
     return voices
 

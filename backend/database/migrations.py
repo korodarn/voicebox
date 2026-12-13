@@ -198,10 +198,22 @@ def _migrate_generations(engine, inspector, tables: set[str]) -> None:
         ("sample_rate", "sample_rate INTEGER"),
         ("device", "device VARCHAR"),
         ("is_warmup", "is_warmup BOOLEAN DEFAULT 0"),
+        ("ttfa_seconds", "ttfa_seconds FLOAT"),
+        ("roundtrip_transcript", "roundtrip_transcript TEXT"),
+        ("wer", "wer FLOAT"),
+        ("cer", "cer FLOAT"),
+        ("whisper_model", "whisper_model VARCHAR"),
     ]
     for col_name, col_sql in benchmark_columns:
         if col_name not in columns:
             _add_column(engine, "generations", col_sql, col_name)
+
+    if "benchmark_runs" in tables:
+        br_columns = _get_columns(inspector, "benchmark_runs")
+        if "verify_with_whisper" not in br_columns:
+            _add_column(engine, "benchmark_runs", "verify_with_whisper BOOLEAN DEFAULT 0", "verify_with_whisper")
+        if "whisper_model" not in br_columns:
+            _add_column(engine, "benchmark_runs", "whisper_model VARCHAR DEFAULT 'turbo'", "whisper_model")
 
 
 def _migrate_effect_presets(engine, inspector, tables: set[str]) -> None:

@@ -134,6 +134,11 @@ export interface GenerationResponse {
   sample_rate?: number | null;
   device?: string | null;
   is_warmup?: boolean;
+  ttfa_seconds?: number | null;
+  roundtrip_transcript?: string | null;
+  wer?: number | null;
+  cer?: number | null;
+  whisper_model?: string | null;
 }
 
 export interface HistoryQuery {
@@ -754,11 +759,12 @@ export interface SetupCheck {
 export interface BenchmarkModelTarget {
   engine: string;
   model_size?: string | null;
+  profile_id?: string | null;
 }
 
 export interface BenchmarkCreateRequest {
   name?: string;
-  profile_id: string;
+  profile_id?: string | null;
   text: string;
   language?: LanguageCode;
   seed?: number;
@@ -766,13 +772,15 @@ export interface BenchmarkCreateRequest {
   normalize?: boolean;
   warmup?: boolean;
   unload_between_models?: boolean;
+  verify_with_whisper?: boolean;
+  whisper_model?: 'base' | 'small' | 'medium' | 'large' | 'turbo';
   models: BenchmarkModelTarget[];
 }
 
 export interface BenchmarkRunResponse {
   id: string;
   name?: string | null;
-  profile_id: string;
+  profile_id?: string | null;
   text: string;
   language: string;
   seed?: number | null;
@@ -780,6 +788,8 @@ export interface BenchmarkRunResponse {
   normalize: boolean;
   warmup: boolean;
   unload_between_models: boolean;
+  verify_with_whisper?: boolean;
+  whisper_model?: string;
   status: 'queued' | 'running' | 'completed' | 'partial' | 'failed';
   models: BenchmarkModelTarget[];
   generations: GenerationResponse[];

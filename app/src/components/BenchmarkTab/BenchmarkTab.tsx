@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, Loader2, Play, Trash2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { AlertTriangle, Download, Loader2, Play, Trash2 } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { isProfileCompatibleWithEngine } from '@/components/Generation/EngineModelSelector';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -38,14 +39,20 @@ const MATRIX_OPTIONS: MatrixOption[] = [
   { id: 'tada:3B', label: 'TADA 3B', target: { engine: 'tada', model_size: '3B' } },
   { id: 'omnivoice', label: 'OmniVoice', target: { engine: 'omnivoice' } },
   { id: 'kokoro', label: 'Kokoro 82M (Preset)', target: { engine: 'kokoro' } },
+  { id: 'qwen_custom_voice:1.7B', label: 'Qwen CustomVoice 1.7B', target: { engine: 'qwen_custom_voice', model_size: '1.7B' } },
+  { id: 'qwen_custom_voice:0.6B', label: 'Qwen CustomVoice 0.6B', target: { engine: 'qwen_custom_voice', model_size: '0.6B' } },
+  { id: 'qwen_voice_design', label: 'Qwen VoiceDesign 1.7B', target: { engine: 'qwen_voice_design' } },
 ];
+
+type WhisperModelSize = 'base' | 'small' | 'medium' | 'large' | 'turbo';
 
 export function BenchmarkTab() {
   const queryClient = useQueryClient();
   const { data: profiles = [] } = useProfiles();
 
   const [name, setName] = useState('');
-  const [profileId, setProfileId] = useState('');
+  const [defaultClonedProfileId, setDefaultClonedProfileId] = useState('');
+  const [perModelProfiles, setPerModelProfiles] = useState<Record<string, string>>({});
   const [text, setText] = useState(
     'The quick brown fox jumps over the lazy dog while testing voice synthesis latency.',
   );
@@ -55,6 +62,8 @@ export function BenchmarkTab() {
   const [warmup, setWarmup] = useState(true);
   const [unloadBetween, setUnloadBetween] = useState(true);
   const [normalize, setNormalize] = useState(true);
+  const [verifyWithWhisper, setVerifyWithWhisper] = useState(false);
+  const [whisperModel, setWhisperModel] = useState<WhisperModelSize>('turbo');
   const [selectedIds, setSelectedIds] = useState<string[]>([
     'qwen:0.6B',
     'luxtts',
@@ -64,11 +73,38 @@ export function BenchmarkTab() {
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const clonedProfiles = useMemo(
+    () => profiles.filter((p) => (p.voice_type || 'cloned') === 'cloned'),
+    [profiles],
+  );
+
   useEffect(() => {
-    if (!profileId && profiles.length > 0) {
-      setProfileId(profiles[0].id);
+    if (!defaultClonedProfileId && clonedProfiles.length > 0) {
+      setDefaultClonedProfileId(clonedProfiles[0].id);
     }
-  }, [profiles, profileId]);
+  }, [clonedProfiles, defaultClonedProfileId]);
+
+  const resolvedModelProfiles = useMemo(() => {
+    const defaultProfile = profiles.find((p) => p.id === defaultClonedProfileId) ?? null;
+    const map: Record<string, string | null> = {};
+    for (const opt of MATRIX_OPTIONS) {
+      if (!selectedIds.includes(opt.id)) continue;
+      const compatible = profiles.filter((p) =>
+        isProfileCompatibleWithEngine(p, opt.target.engine),
+      );
+      const overrideId = perModelProfiles[opt.id];
+      if (overrideId && compatible.some((p) => p.id === overrideId)) {
+        map[opt.id] = overrideId;
+      } else if (defaultProfile && isProfileCompatibleWithEngine(defaultProfile, opt.target.engine)) {
+        map[opt.id] = defaultProfile.id;
+      } else {
+        map[opt.id] = compatible[0]?.id ?? null;
+      }
+    }
+    return map;
+  }, [profiles, defaultClonedProfileId, perModelProfiles, selectedIds]);
+
+  const hasMissingProfile = selectedIds.some((id) => !resolvedModelProfiles[id]);
 
   const { data: runs = [] } = useQuery({
     queryKey: ['benchmarks'],
@@ -98,13 +134,14 @@ export function BenchmarkTab() {
 
   const createMutation = useMutation({
     mutationFn: () => {
-      const models = MATRIX_OPTIONS.filter((opt) => selectedIds.includes(opt.id)).map(
-        (opt) => opt.target,
-      );
+      const models = MATRIX_OPTIONS.filter((opt) => selectedIds.includes(opt.id)).map((opt) => ({
+        ...opt.target,
+        profile_id: resolvedModelProfiles[opt.id] ?? undefined,
+      }));
       const parsedSeed = seed.trim() ? Number.parseInt(seed.trim(), 10) : undefined;
       return apiClient.createBenchmark({
         name: name.trim() || undefined,
-        profile_id: profileId,
+        profile_id: defaultClonedProfileId || undefined,
         text: text.trim(),
         language,
         seed: Number.isFinite(parsedSeed) ? parsedSeed : undefined,
@@ -112,6 +149,8 @@ export function BenchmarkTab() {
         normalize,
         warmup,
         unload_between_models: unloadBetween,
+        verify_with_whisper: verifyWithWhisper,
+        whisper_model: whisperModel,
         models,
       });
     },
@@ -164,15 +203,15 @@ export function BenchmarkTab() {
               />
             </div>
             <div className="space-y-1.5">
-              <Label>Voice Profile</Label>
-              <Select value={profileId} onValueChange={setProfileId}>
+              <Label>Default Cloned Profile</Label>
+              <Select value={defaultClonedProfileId} onValueChange={setDefaultClonedProfileId}>
                 <SelectTrigger>
-                  <SelectValue placeholder="Select profile" />
+                  <SelectValue placeholder={clonedProfiles.length ? 'Select cloned profile' : 'No cloned profiles'} />
                 </SelectTrigger>
                 <SelectContent>
-                  {profiles.map((p) => (
+                  {clonedProfiles.map((p) => (
                     <SelectItem key={p.id} value={p.id}>
-                      {p.name} ({p.voice_type})
+                      {p.name}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -252,6 +291,31 @@ export function BenchmarkTab() {
               />
               Normalize audio
             </label>
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={verifyWithWhisper}
+                onChange={(e) => setVerifyWithWhisper(e.target.checked)}
+              />
+              Verify with Whisper
+            </label>
+            {verifyWithWhisper && (
+              <Select
+                value={whisperModel}
+                onValueChange={(v) => setWhisperModel(v as WhisperModelSize)}
+              >
+                <SelectTrigger className="h-7 w-28 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="base">base</SelectItem>
+                  <SelectItem value="small">small</SelectItem>
+                  <SelectItem value="medium">medium</SelectItem>
+                  <SelectItem value="large">large</SelectItem>
+                  <SelectItem value="turbo">turbo</SelectItem>
+                </SelectContent>
+              </Select>
+            )}
           </div>
 
           <div className="space-y-2">
@@ -296,6 +360,52 @@ export function BenchmarkTab() {
             </div>
           </div>
 
+          {selectedIds.length > 0 && (
+            <div className="space-y-1.5">
+              <Label className="text-xs">Profile per Selected Model</Label>
+              <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
+                {MATRIX_OPTIONS.filter((opt) => selectedIds.includes(opt.id)).map((opt) => {
+                  const compatible = profiles.filter((p) =>
+                    isProfileCompatibleWithEngine(p, opt.target.engine),
+                  );
+                  const currentId = resolvedModelProfiles[opt.id] ?? '';
+                  return (
+                    <div
+                      key={opt.id}
+                      className="flex items-center justify-between gap-2 text-xs rounded-md border border-border/60 bg-background/40 px-2.5 py-1.5"
+                    >
+                      <span className="truncate font-medium">{opt.label}</span>
+                      {compatible.length === 0 ? (
+                        <span className="inline-flex items-center gap-1 text-[11px] text-amber-400 shrink-0">
+                          <AlertTriangle className="h-3 w-3" />
+                          Needs {opt.target.engine} profile
+                        </span>
+                      ) : (
+                        <Select
+                          value={currentId}
+                          onValueChange={(v) =>
+                            setPerModelProfiles((prev) => ({ ...prev, [opt.id]: v }))
+                          }
+                        >
+                          <SelectTrigger className="h-7 w-44 text-xs">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {compatible.map((p) => (
+                              <SelectItem key={p.id} value={p.id}>
+                                {p.name} ({p.voice_type})
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {errorMsg && (
             <div className="text-xs text-destructive bg-destructive/10 border border-destructive/20 rounded-md px-3 py-2">
               {errorMsg}
@@ -304,7 +414,7 @@ export function BenchmarkTab() {
 
           <Button
             className="w-full"
-            disabled={!profileId || !text.trim() || selectedIds.length === 0 || createMutation.isPending}
+            disabled={!text.trim() || selectedIds.length === 0 || hasMissingProfile || createMutation.isPending}
             onClick={() => createMutation.mutate()}
           >
             {createMutation.isPending ? (
@@ -408,7 +518,9 @@ export function BenchmarkTab() {
                       <th className="py-2 pr-3">Dur (s)</th>
                       <th className="py-2 pr-3">Load (s)</th>
                       <th className="py-2 pr-3">Synth (s)</th>
+                      <th className="py-2 pr-3">TTFA (s)</th>
                       <th className="py-2 pr-3">RTF</th>
+                      <th className="py-2 pr-3">WER / Match</th>
                       <th className="py-2 pr-3">VRAM (MB)</th>
                       <th className="py-2">SR / Dev</th>
                     </tr>
@@ -461,8 +573,33 @@ export function BenchmarkTab() {
                         <td className="py-2.5 pr-3 tabular-nums">
                           {gen.synthesis_seconds != null ? gen.synthesis_seconds.toFixed(2) : '-'}
                         </td>
+                        <td className="py-2.5 pr-3 tabular-nums">
+                          {gen.ttfa_seconds != null ? gen.ttfa_seconds.toFixed(2) : '-'}
+                        </td>
                         <td className="py-2.5 pr-3 tabular-nums font-semibold">
                           {gen.rtf != null ? gen.rtf.toFixed(3) : '-'}
+                        </td>
+                        <td
+                          className="py-2.5 pr-3 tabular-nums"
+                          title={gen.roundtrip_transcript || undefined}
+                        >
+                          {gen.wer != null ? (
+                            <div>
+                              <span className="font-medium">
+                                {Math.max(0, (1 - gen.wer) * 100).toFixed(0)}%
+                              </span>{' '}
+                              <span className="text-muted-foreground">
+                                (WER {(gen.wer * 100).toFixed(1)}%)
+                              </span>
+                              {gen.roundtrip_transcript && (
+                                <div className="text-[10px] text-muted-foreground max-w-44 truncate">
+                                  “{gen.roundtrip_transcript}”
+                                </div>
+                              )}
+                            </div>
+                          ) : (
+                            '-'
+                          )}
                         </td>
                         <td className="py-2.5 pr-3 tabular-nums">
                           {gen.peak_vram_mb != null ? Math.round(gen.peak_vram_mb) : '-'}

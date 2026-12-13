@@ -137,6 +137,11 @@ class GenerationResponse(BaseModel):
     sample_rate: Optional[int] = None
     device: Optional[str] = None
     is_warmup: bool = False
+    ttfa_seconds: Optional[float] = None
+    roundtrip_transcript: Optional[str] = None
+    wer: Optional[float] = None
+    cer: Optional[float] = None
+    whisper_model: Optional[str] = None
     created_at: datetime
     versions: Optional[List["GenerationVersionResponse"]] = None
     active_version_id: Optional[str] = None
@@ -1049,13 +1054,17 @@ class BenchmarkModelTarget(BaseModel):
 
     engine: str = Field(..., min_length=1, max_length=64)
     model_size: Optional[str] = Field(default=None, max_length=64)
+    profile_id: Optional[str] = Field(default=None, max_length=64)
 
 
 class BenchmarkCreateRequest(BaseModel):
     """Request to enqueue a sequential multi-engine benchmark run."""
 
     name: Optional[str] = Field(None, max_length=200)
-    profile_id: str
+    profile_id: Optional[str] = Field(
+        default=None,
+        description="Default/fallback profile ID (typically a cloned voice); omitted targets auto-match.",
+    )
     text: str = Field(..., min_length=1, max_length=50000)
     language: str = Field(
         default="en",
@@ -1072,6 +1081,15 @@ class BenchmarkCreateRequest(BaseModel):
         default=True,
         description="When true, unloads models between matrix entries to isolate VRAM and prevent OOMs.",
     )
+    verify_with_whisper: bool = Field(
+        default=False,
+        description="When true, runs a post-matrix Whisper STT pass on completed outputs to compute WER/CER.",
+    )
+    whisper_model: str = Field(
+        default="turbo",
+        pattern="^(base|small|medium|large|turbo)$",
+        description="Whisper model size for round-trip verification.",
+    )
     models: List[BenchmarkModelTarget] = Field(..., min_length=1)
 
 
@@ -1080,7 +1098,7 @@ class BenchmarkRunResponse(BaseModel):
 
     id: str
     name: Optional[str] = None
-    profile_id: str
+    profile_id: Optional[str] = None
     text: str
     language: str
     seed: Optional[int] = None
@@ -1088,6 +1106,8 @@ class BenchmarkRunResponse(BaseModel):
     normalize: bool = True
     warmup: bool = False
     unload_between_models: bool = True
+    verify_with_whisper: bool = False
+    whisper_model: str = "turbo"
     status: str
     models: List[BenchmarkModelTarget]
     generations: List[GenerationResponse] = Field(default_factory=list)

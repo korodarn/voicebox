@@ -16,8 +16,14 @@ from sqlalchemy.orm import Session
 
 from .. import config, models
 from ..backends import engine_has_model_sizes, get_tts_model_configs
-from ..database import BenchmarkRun as DBBenchmarkRun, Generation as DBGeneration, get_db
+from ..database import (
+    BenchmarkRun as DBBenchmarkRun,
+    Generation as DBGeneration,
+    VoiceProfile as DBVoiceProfile,
+    get_db,
+)
 from ..services import history, profiles
+from ..services.benchmark_eval import evaluate_benchmark_run
 from ..services.generation import run_generation
 from ..services.task_queue import enqueue_generation
 from ..utils.tasks import get_task_manager
@@ -61,11 +67,80 @@ def _serialize_run(run: DBBenchmarkRun, db: Session) -> models.BenchmarkRunRespo
         normalize=bool(run.normalize),
         warmup=bool(run.warmup),
         unload_between_models=bool(run.unload_between_models),
+        verify_with_whisper=bool(getattr(run, "verify_with_whisper", False)),
+        whisper_model=getattr(run, "whisper_model", None) or "turbo",
         status=_compute_run_status(gens),
         models=target_models,
         generations=[models.GenerationResponse.model_validate(g) for g in gens],
         created_at=run.created_at,
     )
+
+
+def _is_profile_compatible(profile, engine: str) -> bool:
+    """Return True if *profile* can be used with *engine*."""
+    try:
+        profiles.validate_profile_engine(profile, engine)
+        return True
+    except ValueError:
+        return False
+
+
+def _missing_profile_detail(engine: str) -> str:
+    """Return a clear, actionable error when no compatible profile exists for *engine*."""
+    if engine in ("kokoro", "qwen_custom_voice"):
+        return (
+            f"Engine '{engine}' requires a '{engine}' preset voice profile, "
+            "but none was found. Create one in Voice Profiles first."
+        )
+    if engine == "qwen_voice_design":
+        return (
+            "Engine 'qwen_voice_design' requires a designed voice profile, "
+            "but none was found. Create one in Voice Profiles first."
+        )
+    if engine == "breeze":
+        return (
+            "Engine 'breeze' requires a cloned or designed voice profile, "
+            "but none was found. Create one in Voice Profiles first."
+        )
+    if engine == "velvet":
+        return (
+            "Engine 'velvet' requires a cloned or 'velvet' preset voice profile, "
+            "but none was found. Create one in Voice Profiles first."
+        )
+    return (
+        f"Engine '{engine}' requires a cloned voice profile, "
+        "but none was found. Create one in Voice Profiles first."
+    )
+
+
+async def _resolve_profile_for_target(
+    target: models.BenchmarkModelTarget,
+    default_profile,
+    all_profiles: list[DBVoiceProfile],
+    db: Session,
+):
+    """Resolve the voice profile to use for a single benchmark target."""
+    if target.profile_id:
+        explicit = await profiles.get_profile(target.profile_id, db)
+        if not explicit:
+            raise HTTPException(
+                status_code=404,
+                detail=f"Profile '{target.profile_id}' for engine '{target.engine}' not found",
+            )
+        try:
+            profiles.validate_profile_engine(explicit, target.engine)
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+        return explicit
+
+    if default_profile is not None and _is_profile_compatible(default_profile, target.engine):
+        return default_profile
+
+    for candidate in all_profiles:
+        if _is_profile_compatible(candidate, target.engine):
+            return candidate
+
+    raise HTTPException(status_code=400, detail=_missing_profile_detail(target.engine))
 
 
 @router.post(
@@ -78,28 +153,38 @@ async def create_benchmark(
     db: Session = Depends(get_db),
 ):
     """Create a benchmark run and enqueue sequential generations for each model."""
-    profile = await profiles.get_profile(data.profile_id, db)
-    if not profile:
-        raise HTTPException(status_code=404, detail="Profile not found")
+    default_profile = None
+    if data.profile_id:
+        default_profile = await profiles.get_profile(data.profile_id, db)
+        if not default_profile:
+            raise HTTPException(status_code=404, detail="Profile not found")
+
+    all_profiles = db.query(DBVoiceProfile).order_by(DBVoiceProfile.created_at.asc()).all()
 
     normalized_targets: list[dict[str, str | None]] = []
     for target in data.models:
-        try:
-            profiles.validate_profile_engine(profile, target.engine)
-        except ValueError as e:
-            raise HTTPException(status_code=400, detail=str(e))
+        resolved_profile = await _resolve_profile_for_target(
+            target, default_profile, all_profiles, db
+        )
         if engine_has_model_sizes(target.engine):
             valid_sizes = [c.model_size for c in get_tts_model_configs() if c.engine == target.engine]
             model_size = target.model_size if target.model_size in valid_sizes else valid_sizes[0]
         else:
             model_size = None
-        normalized_targets.append({"engine": target.engine, "model_size": model_size})
+        normalized_targets.append(
+            {
+                "engine": target.engine,
+                "model_size": model_size,
+                "profile_id": resolved_profile.id,
+            }
+        )
 
     run_id = str(uuid.uuid4())
+    run_profile_id = data.profile_id or (normalized_targets[0]["profile_id"] if normalized_targets else None)
     db_run = DBBenchmarkRun(
         id=run_id,
         name=data.name,
-        profile_id=data.profile_id,
+        profile_id=run_profile_id,
         text=data.text,
         language=data.language,
         seed=data.seed,
@@ -107,6 +192,8 @@ async def create_benchmark(
         normalize=data.normalize,
         warmup=data.warmup,
         unload_between_models=data.unload_between_models,
+        verify_with_whisper=data.verify_with_whisper,
+        whisper_model=data.whisper_model,
         status="queued",
         models_json=json.dumps(normalized_targets),
     )
@@ -118,11 +205,12 @@ async def create_benchmark(
     for idx, target in enumerate(normalized_targets):
         engine = target["engine"] or "qwen"
         model_size = target["model_size"]
+        target_profile_id = target["profile_id"] or run_profile_id
         passes = [True, False] if data.warmup else [False]
         for pass_idx, is_warmup in enumerate(passes):
             gen_id = str(uuid.uuid4())
             await history.create_generation(
-                profile_id=data.profile_id,
+                profile_id=target_profile_id,
                 text=data.text,
                 language=data.language,
                 audio_path=None,
@@ -138,7 +226,7 @@ async def create_benchmark(
                 benchmark_run_id=run_id,
                 is_warmup=is_warmup,
             )
-            task_manager.start_generation(gen_id, data.profile_id, data.text)
+            task_manager.start_generation(gen_id, target_profile_id, data.text)
 
             is_first_overall = idx == 0 and pass_idx == 0
             is_last_pass_for_model = pass_idx == len(passes) - 1
@@ -146,7 +234,7 @@ async def create_benchmark(
                 gen_id,
                 run_generation(
                     generation_id=gen_id,
-                    profile_id=data.profile_id,
+                    profile_id=target_profile_id,
                     text=data.text,
                     language=data.language,
                     engine=engine,
@@ -160,6 +248,12 @@ async def create_benchmark(
                     unload_after=is_last_pass_for_model and data.unload_between_models,
                 ),
             )
+
+    if data.verify_with_whisper:
+        enqueue_generation(
+            f"benchmark-eval:{run_id}",
+            evaluate_benchmark_run(run_id),
+        )
 
     return _serialize_run(db_run, db)
 
@@ -235,10 +329,16 @@ def _build_export_rows(gens: list[DBGeneration]) -> list[dict]:
                 "sample_rate": g.sample_rate,
                 "model_load_seconds": g.model_load_seconds,
                 "synthesis_seconds": g.synthesis_seconds,
+                "ttfa_seconds": g.ttfa_seconds,
                 "generation_seconds": g.generation_seconds,
                 "rtf": g.rtf,
                 "peak_vram_mb": g.peak_vram_mb,
+                "sample_rate": g.sample_rate,
                 "device": g.device,
+                "wer": g.wer,
+                "cer": g.cer,
+                "roundtrip_transcript": g.roundtrip_transcript,
+                "whisper_model": g.whisper_model,
                 "audio_file": f"audio/{g.engine}_{g.model_size or 'default'}_{g.id}.wav"
                 if g.audio_path
                 else None,
@@ -265,8 +365,8 @@ def _rows_to_markdown(run: DBBenchmarkRun, rows: list[dict]) -> str:
         f"- **Text:** {run.text}",
         f"- **Language:** {run.language} | **Warmup:** {bool(run.warmup)} | **Unload between:** {bool(run.unload_between_models)}",
         "",
-        "| Engine | Size | Status | Duration (s) | Load (s) | Synth (s) | RTF | Peak VRAM (MB) | Sample Rate | Device |",
-        "|--------|------|--------|--------------|----------|-----------|-----|----------------|-------------|--------|",
+        "| Engine | Size | Status | Duration (s) | Load (s) | Synth (s) | TTFA (s) | RTF | WER | CER | Peak VRAM (MB) | Sample Rate | Device |",
+        "|--------|------|--------|--------------|----------|-----------|----------|-----|-----|-----|----------------|-------------|--------|",
     ]
     for r in rows:
         lines.append(
@@ -274,7 +374,10 @@ def _rows_to_markdown(run: DBBenchmarkRun, rows: list[dict]) -> str:
             f"{r['duration'] if r['duration'] is not None else '-'} | "
             f"{r['model_load_seconds'] if r['model_load_seconds'] is not None else '-'} | "
             f"{r['synthesis_seconds'] if r['synthesis_seconds'] is not None else '-'} | "
+            f"{r['ttfa_seconds'] if r['ttfa_seconds'] is not None else '-'} | "
             f"{r['rtf'] if r['rtf'] is not None else '-'} | "
+            f"{r['wer'] if r['wer'] is not None else '-'} | "
+            f"{r['cer'] if r['cer'] is not None else '-'} | "
             f"{r['peak_vram_mb'] if r['peak_vram_mb'] is not None else '-'} | "
             f"{r['sample_rate'] if r['sample_rate'] is not None else '-'} | "
             f"{r['device'] or '-'} |"

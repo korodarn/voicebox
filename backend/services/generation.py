@@ -145,14 +145,27 @@ async def run_generation(
             gen_kwargs["crossfade_ms"] = crossfade_ms
 
         synth_started = time.monotonic()
+        first_chunk_time: float | None = None
+
+        def _on_first_audio_chunk() -> None:
+            nonlocal first_chunk_time
+            if first_chunk_time is None:
+                first_chunk_time = time.monotonic()
+
         audio, sample_rate = await generate_chunked_for_engine(
             tts_model,
             text,
             voice_prompt,
             engine=engine,
+            on_first_audio_chunk=_on_first_audio_chunk,
             **gen_kwargs,
         )
         synthesis_seconds = round(time.monotonic() - synth_started, 4)
+        ttfa_seconds = (
+            round(first_chunk_time - synth_started, 4)
+            if first_chunk_time is not None
+            else None
+        )
         peak_vram_mb = _get_peak_vram_mb()
         device_str = str(getattr(tts_model, "device", "cpu"))
 
@@ -195,6 +208,7 @@ async def run_generation(
             total_seconds=time.monotonic() - started,
             model_load_seconds=model_load_seconds,
             synthesis_seconds=synthesis_seconds,
+            ttfa_seconds=ttfa_seconds,
             rtf=rtf,
             peak_vram_mb=peak_vram_mb,
             sample_rate=int(sample_rate),
@@ -245,6 +259,7 @@ def _record_generation_metrics(
     total_seconds: float,
     model_load_seconds: float | None,
     synthesis_seconds: float | None,
+    ttfa_seconds: float | None = None,
     rtf: float | None,
     peak_vram_mb: float | None,
     sample_rate: int | None,
@@ -260,6 +275,7 @@ def _record_generation_metrics(
             gen.generation_seconds = round(total_seconds, 1)
             gen.model_load_seconds = model_load_seconds
             gen.synthesis_seconds = synthesis_seconds
+            gen.ttfa_seconds = ttfa_seconds
             gen.rtf = rtf
             gen.peak_vram_mb = peak_vram_mb
             gen.sample_rate = sample_rate
