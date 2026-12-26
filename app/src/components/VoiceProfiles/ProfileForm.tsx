@@ -87,6 +87,7 @@ const DEFAULT_ENGINE_OPTIONS = [
   { value: 'omnivoice', label: 'OmniVoice (non-commercial)' },
   { value: 'breeze', label: 'Breeze TTS 2 (non-commercial)' },
   { value: 'velvet', label: 'VelvetVoice' },
+  { value: 'zonos3', label: 'ZONOS3-Mini' },
 ] as const;
 
 function makeProfileSchema(t: (key: string) => string) {

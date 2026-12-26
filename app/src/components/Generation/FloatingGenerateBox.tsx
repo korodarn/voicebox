@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Form, FormControl, FormField, FormItem, FormMessage } from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
 import {
   Select,
   SelectContent,
@@ -27,6 +28,7 @@ import { useGenerationStore } from '@/stores/generationStore';
 import { useStoryStore } from '@/stores/storyStore';
 import { useUIStore } from '@/stores/uiStore';
 import { EngineModelSelector, isProfileCompatibleWithEngine } from './EngineModelSelector';
+import { InstructHelpButton } from './InstructHelpModal';
 import { ParalinguisticInput } from './ParalinguisticInput';
 
 interface FloatingGenerateBoxProps {
@@ -166,7 +168,8 @@ export function FloatingGenerateBox({
     | 'qwen_voice_design'
     | 'omnivoice'
     | 'breeze'
-    | 'velvet';
+    | 'velvet'
+    | 'zonos3';
   useEffect(() => {
     if (selectedProfile?.language) {
       form.setValue('language', selectedProfile.language as LanguageCode);
@@ -550,19 +553,28 @@ export function FloatingGenerateBox({
                     name="instruct"
                     render={({ field }) => (
                       <FormItem className="mt-2">
-                        <FormControl>
-                          <Textarea
-                            {...field}
-                            placeholder={
-                              form.watch('engine') === 'omnivoice'
-                                ? t('generation.instruct.placeholderOmnivoice')
-                                : t('generation.instruct.placeholder')
-                            }
-                            className="resize-none bg-transparent border border-accent/20 focus-visible:ring-1 focus-visible:ring-accent/40 rounded-2xl text-sm placeholder:text-muted-foreground/60 w-full px-3 py-2"
-                            style={{ minHeight: '60px', maxHeight: '160px' }}
-                            maxLength={500}
+                        <div className="relative">
+                          <FormControl>
+                            <Textarea
+                              {...field}
+                              placeholder={
+                                form.watch('engine') === 'omnivoice'
+                                  ? t('generation.instruct.placeholderOmnivoice')
+                                  : form.watch('engine') === 'zonos3'
+                                    ? 'emotions.angry=2.5, mood.arousal=1.5 (or keywords: angry, whisper)'
+                                    : t('generation.instruct.placeholder')
+                              }
+                              className="resize-none bg-transparent border border-accent/20 focus-visible:ring-1 focus-visible:ring-accent/40 rounded-2xl text-sm placeholder:text-muted-foreground/60 w-full px-3 py-2 pr-9"
+                              style={{ minHeight: '60px', maxHeight: '160px' }}
+                              maxLength={500}
+                            />
+                          </FormControl>
+                          <InstructHelpButton
+                            engine={form.watch('engine')}
+                            onInsert={(val) => form.setValue('instruct', val)}
+                            className="absolute top-2 right-2"
                           />
-                        </FormControl>
+                        </div>
                         <FormMessage className="text-xs" />
                       </FormItem>
                     )}
@@ -662,6 +674,35 @@ export function FloatingGenerateBox({
                       </SelectContent>
                     </Select>
                   </FormItem>
+
+                  <FormField
+                    control={form.control}
+                    name="seed"
+                    render={({ field }) => (
+                      <FormItem className="w-24 shrink-0 space-y-0">
+                        <FormControl>
+                          <Input
+                            type="number"
+                            min={0}
+                            step={1}
+                            placeholder="Seed"
+                            title="Optional seed for reproducible generation (leave blank for random)"
+                            value={field.value ?? ''}
+                            onChange={(e) => {
+                              const raw = e.target.value;
+                              if (raw === '') {
+                                field.onChange(undefined);
+                              } else {
+                                const parsed = Number.parseInt(raw, 10);
+                                field.onChange(Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined);
+                              }
+                            }}
+                            className="h-8 text-xs font-mono bg-card border-border rounded-full px-3 hover:bg-background/50 transition-all"
+                          />
+                        </FormControl>
+                      </FormItem>
+                    )}
+                  />
                 </div>
               </motion.div>
             </AnimatePresence>

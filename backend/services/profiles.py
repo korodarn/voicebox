@@ -41,6 +41,7 @@ CLONING_ENGINES = {
     "omnivoice",
     "breeze",
     "velvet",
+    "zonos3",
 }
 
 # Engines that synthesise a voice from a natural-language description

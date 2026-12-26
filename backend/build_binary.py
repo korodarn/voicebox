@@ -273,6 +273,15 @@ def build_server(cuda=False, rocm=False):
             # OmniVoice — diffusion LM TTS, 600+ languages.
             "--hidden-import",
             "backend.backends.omnivoice_backend",
+            # ZONOS3-Mini — hybrid Gated-DeltaNet + latent MoE TTS (vendored).
+            "--hidden-import",
+            "backend.backends.zonos3_backend",
+            "--hidden-import",
+            "zyphra_textnorm",
+            "--collect-data",
+            "backend.vendor.zonos3",
+            "--add-data",
+            f"backend/vendor/zonos3_assets/steering{os.pathsep}backend/vendor/zonos3_assets/steering",
             # The Higgs Audio V2 codec is vendored from transformers 5.x (we are
             # capped at 4.57.6). Both the shim and the vendored package are
             # imported from inside a function, so name them explicitly.

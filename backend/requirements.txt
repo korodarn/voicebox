@@ -103,3 +103,7 @@ sse-starlette>=2.0
 # Utilities
 python-multipart>=0.0.6
 Pillow>=10.0.0
+
+# ZONOS3-Mini (vendored plain-PyTorch reference runtime in backend/vendor/zonos3)
+# Rust text normalizer wheel (MIT/Apache); DAC is covered by backend/utils/dac_shim.py.
+zyphra-textnorm==0.3.2

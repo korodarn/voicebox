@@ -31,6 +31,7 @@ const generationSchema = z.object({
       'omnivoice',
       'breeze',
       'velvet',
+      'zonos3',
     ])
     .optional(),
   personality: z.boolean().optional(),
@@ -110,11 +111,11 @@ export function useGenerationForm(options: UseGenerationFormOptions = {}) {
       // Track this generation for SSE status updates
       addPendingGeneration(result.id);
 
-      // Reset form immediately — user can start typing again
+      // Reset text/instruct immediately — keep seed/language/engine for quick iteration
       form.reset({
         text: '',
         language: data.language,
-        seed: undefined,
+        seed: data.seed,
         modelSize: data.modelSize,
         instruct: '',
         engine: data.engine,

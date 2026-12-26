@@ -82,6 +82,12 @@ const ENGINE_OPTIONS = [
     engine: 'velvet',
     modelName: 'velvet-mini',
   },
+  {
+    value: 'zonos3',
+    label: 'ZONOS3-Mini (100M active MoE, Apache 2.0)',
+    engine: 'zonos3',
+    modelName: 'zonos3-mini',
+  },
 ] as const;
 
 const ENGINE_DESCRIPTIONS: Record<string, string> = {
@@ -96,6 +102,7 @@ const ENGINE_DESCRIPTIONS: Record<string, string> = {
   omnivoice: '23 languages, voice design. CC-BY-NC weights: non-commercial use only',
   breeze: 'EN/ZH cloning, voice direction & vocal tags. Non-commercial weights only',
   velvet: 'Lightweight 1-step flow-matching, fast CPU/GPU cloning',
+  zonos3: '100M active MoE, 44.1kHz, 65 emotion/style steering vectors',
 };
 
 /** Engines that only support English and should force language to 'en' on select. */
@@ -111,6 +118,7 @@ const CLONING_ENGINES = new Set([
   'omnivoice',
   'breeze',
   'velvet',
+  'zonos3',
 ]);
 
 /** Engines that synthesise a voice from a written description. */

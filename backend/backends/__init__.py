@@ -267,6 +267,7 @@ TTS_ENGINES = {
     "omnivoice": "OmniVoice",
     "breeze": "Breeze TTS 2",
     "velvet": "VelvetVoice",
+    "zonos3": "ZONOS3-Mini",
 }
 
 LLM_ENGINES = {
@@ -542,6 +543,40 @@ def _get_non_qwen_tts_configs() -> list[ModelConfig]:
             size_mb=8000,
             supports_instruct=True,
             languages=["en", "zh"],
+        ),
+        ModelConfig(
+            model_name="zonos3-mini",
+            display_name="ZONOS3-Mini (800M / 100M active MoE, Apache 2.0)",
+            engine="zonos3",
+            hf_repo_id="Zyphra/ZONOS3-Mini",
+            licence="Apache-2.0",
+            model_size="mini",
+            size_mb=3500,
+            supports_instruct=True,
+            languages=[
+                "en",
+                "fr",
+                "de",
+                "es",
+                "it",
+                "pt",
+                "ja",
+                "zh",
+                "ko",
+                "ar",
+                "da",
+                "nl",
+                "fi",
+                "el",
+                "he",
+                "hi",
+                "ms",
+                "no",
+                "pl",
+                "ru",
+                "sv",
+                "tr",
+            ],
         ),
         ModelConfig(
             model_name="velvet-small",
@@ -1168,6 +1203,10 @@ def get_tts_backend_for_engine(engine: str) -> TTSBackend:
             from .velvet_backend import VelvetTTSBackend
 
             backend = VelvetTTSBackend()
+        elif engine == "zonos3":
+            from .zonos3_backend import Zonos3TTSBackend
+
+            backend = Zonos3TTSBackend()
         elif engine == "qwen_custom_voice":
             from .qwen_custom_voice_backend import QwenCustomVoiceBackend
 

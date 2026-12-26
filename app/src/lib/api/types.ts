@@ -82,7 +82,8 @@ export interface GenerationRequest {
     | 'kokoro'
     | 'omnivoice'
     | 'breeze'
-    | 'velvet';
+    | 'velvet'
+    | 'zonos3';
   instruct?: string;
   /** When true and the profile has a personality prompt, input text is rewritten in-character before TTS. */
   personality?: boolean;
@@ -760,6 +761,7 @@ export interface BenchmarkModelTarget {
   engine: string;
   model_size?: string | null;
   profile_id?: string | null;
+  instruct?: string | null;
 }
 
 export interface BenchmarkCreateRequest {

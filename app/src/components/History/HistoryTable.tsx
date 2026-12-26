@@ -719,6 +719,14 @@ export function HistoryTable() {
                           </span>
                         ) : null}
                       </div>
+                      {gen.instruct && (
+                        <div
+                          className="text-[11px] font-mono text-accent/90 bg-accent/10 rounded px-1.5 py-0.5 truncate max-w-full"
+                          title={`Instruct: ${gen.instruct}`}
+                        >
+                          {gen.instruct}
+                        </div>
+                      )}
                       <div className="text-xs text-muted-foreground">
                         {isInProgress ? (
                           <span className="text-accent">
@@ -731,6 +739,14 @@ export function HistoryTable() {
                         ) : (
                           <>
                             {formatDate(gen.created_at)}
+                            {gen.seed != null && (
+                              <span
+                                className="font-mono"
+                                title={`Seed: ${gen.seed}`}
+                              >
+                                {' · '}seed {gen.seed}
+                              </span>
+                            )}
                             {gen.generation_seconds != null && (
                               <span title={t('history.tookHint')}>
                                 {' · '}

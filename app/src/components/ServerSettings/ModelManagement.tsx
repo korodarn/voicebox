@@ -81,6 +81,8 @@ const MODEL_DESCRIPTIONS: Record<string, string> = {
     'VelvetVoice Small by YatharthS. 1-step flow-matching TTS (~0.3B) for fast CPU and GPU voice cloning at 24kHz. CC-BY-4.0 weights.',
   'velvet-mini':
     'VelvetVoice Mini by YatharthS. Ultra-lightweight variant for low-RAM CPU voice cloning at 24kHz. CC-BY-4.0 weights.',
+  'zonos3-mini':
+    'ZONOS3-Mini by Zyphra. Hybrid Gated-DeltaNet + latent MoE (800M total / 100M active) for fast, low-VRAM zero-shot cloning at 44.1kHz with 65 activation-steering controls (emotions, moods, delivery, textures, accents). Apache 2.0 weights.',
   'qwen-custom-voice-1.7B':
     'Qwen3-TTS CustomVoice 1.7B by Alibaba. 9 premium preset voices with instruct-based style control for tone, emotion, and prosody. Supports 10 languages.',
   'qwen-custom-voice-0.6B':
@@ -433,7 +435,8 @@ export function ModelManagement() {
         m.model_name.startsWith('kokoro') ||
         m.model_name.startsWith('omnivoice') ||
         m.model_name.startsWith('breeze-tts-2') ||
-        m.model_name.startsWith('velvet-'),
+        m.model_name.startsWith('velvet-') ||
+        m.model_name.startsWith('zonos3-'),
     ) ?? [];
   const whisperModels = modelStatus?.models.filter((m) => m.model_name.startsWith('whisper')) ?? [];
   const llmModels = modelStatus?.models.filter((m) => m.model_name.startsWith('qwen3-')) ?? [];

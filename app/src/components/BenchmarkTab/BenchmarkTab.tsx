@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Download, Loader2, Play, Trash2 } from 'lucide-react';
+import { AlertTriangle, Download, Loader2, Play, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { isProfileCompatibleWithEngine } from '@/components/Generation/EngineModelSelector';
+import { InstructHelpButton } from '@/components/Generation/InstructHelpModal';
+import { INSTRUCT_ENGINES } from '@/lib/constants/engines';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -31,6 +33,7 @@ const MATRIX_OPTIONS: MatrixOption[] = [
   { id: 'luxtts', label: 'LuxTTS', target: { engine: 'luxtts' } },
   { id: 'velvet:small', label: 'VelvetVoice Small', target: { engine: 'velvet', model_size: 'small' } },
   { id: 'velvet:mini', label: 'VelvetVoice Mini', target: { engine: 'velvet', model_size: 'mini' } },
+  { id: 'zonos3', label: 'ZONOS3-Mini', target: { engine: 'zonos3', model_size: 'mini' } },
   { id: 'breeze:eager', label: 'Breeze TTS 2 (Eager)', target: { engine: 'breeze', model_size: 'eager' } },
   { id: 'breeze:fast', label: 'Breeze TTS 2 (Fast)', target: { engine: 'breeze', model_size: 'fast' } },
   { id: 'chatterbox', label: 'Chatterbox', target: { engine: 'chatterbox' } },
@@ -45,11 +48,22 @@ const MATRIX_OPTIONS: MatrixOption[] = [
 ];
 
 type WhisperModelSize = 'base' | 'small' | 'medium' | 'large' | 'turbo';
+type BenchmarkMode = 'models' | 'instruct';
+
+const CLONE_AND_INSTRUCT_ENGINES = new Set(['zonos3', 'breeze', 'omnivoice']);
+
+const DEFAULT_INSTRUCT_ROWS: string[] = [
+  '',
+  'emotions.happy=3.0, expressive.expressive=4.0',
+  'emotions.angry=3.5, mood.arousal=1.5',
+  'delivery.whisper=1.5',
+];
 
 export function BenchmarkTab() {
   const queryClient = useQueryClient();
   const { data: profiles = [] } = useProfiles();
 
+  const [mode, setMode] = useState<BenchmarkMode>('models');
   const [name, setName] = useState('');
   const [defaultClonedProfileId, setDefaultClonedProfileId] = useState('');
   const [perModelProfiles, setPerModelProfiles] = useState<Record<string, string>>({});
@@ -59,6 +73,8 @@ export function BenchmarkTab() {
   const [language, setLanguage] = useState<LanguageCode>('en');
   const [seed, setSeed] = useState('42');
   const [instruct, setInstruct] = useState('');
+  const [instructRows, setInstructRows] = useState<string[]>(DEFAULT_INSTRUCT_ROWS);
+  const [instructSelectedIds, setInstructSelectedIds] = useState<string[]>(['zonos3']);
   const [warmup, setWarmup] = useState(true);
   const [unloadBetween, setUnloadBetween] = useState(true);
   const [normalize, setNormalize] = useState(true);
@@ -84,11 +100,29 @@ export function BenchmarkTab() {
     }
   }, [clonedProfiles, defaultClonedProfileId]);
 
+  const activeMatrixOptions = useMemo(
+    () =>
+      mode === 'instruct'
+        ? MATRIX_OPTIONS.filter(
+            (opt) =>
+              INSTRUCT_ENGINES.has(opt.target.engine) &&
+              CLONE_AND_INSTRUCT_ENGINES.has(opt.target.engine),
+          )
+        : MATRIX_OPTIONS,
+    [mode],
+  );
+  const activeSelectedIds = mode === 'instruct' ? instructSelectedIds : selectedIds;
+  const setActiveSelectedIds = mode === 'instruct' ? setInstructSelectedIds : setSelectedIds;
+  const activeHelpEngine = useMemo(() => {
+    const firstId = activeSelectedIds[0];
+    return MATRIX_OPTIONS.find((opt) => opt.id === firstId)?.target.engine ?? 'zonos3';
+  }, [activeSelectedIds]);
+
   const resolvedModelProfiles = useMemo(() => {
     const defaultProfile = profiles.find((p) => p.id === defaultClonedProfileId) ?? null;
     const map: Record<string, string | null> = {};
     for (const opt of MATRIX_OPTIONS) {
-      if (!selectedIds.includes(opt.id)) continue;
+      if (!activeSelectedIds.includes(opt.id)) continue;
       const compatible = profiles.filter((p) =>
         isProfileCompatibleWithEngine(p, opt.target.engine),
       );
@@ -102,9 +136,9 @@ export function BenchmarkTab() {
       }
     }
     return map;
-  }, [profiles, defaultClonedProfileId, perModelProfiles, selectedIds]);
+  }, [profiles, defaultClonedProfileId, perModelProfiles, activeSelectedIds]);
 
-  const hasMissingProfile = selectedIds.some((id) => !resolvedModelProfiles[id]);
+  const hasMissingProfile = activeSelectedIds.some((id) => !resolvedModelProfiles[id]);
 
   const { data: runs = [] } = useQuery({
     queryKey: ['benchmarks'],
@@ -134,10 +168,20 @@ export function BenchmarkTab() {
 
   const createMutation = useMutation({
     mutationFn: () => {
-      const models = MATRIX_OPTIONS.filter((opt) => selectedIds.includes(opt.id)).map((opt) => ({
-        ...opt.target,
-        profile_id: resolvedModelProfiles[opt.id] ?? undefined,
-      }));
+      const selectedOptions = activeMatrixOptions.filter((opt) => activeSelectedIds.includes(opt.id));
+      const models =
+        mode === 'instruct'
+          ? selectedOptions.flatMap((opt) =>
+              instructRows.map((rowInstruct) => ({
+                ...opt.target,
+                profile_id: resolvedModelProfiles[opt.id] ?? undefined,
+                instruct: rowInstruct.trim(),
+              })),
+            )
+          : selectedOptions.map((opt) => ({
+              ...opt.target,
+              profile_id: resolvedModelProfiles[opt.id] ?? undefined,
+            }));
       const parsedSeed = seed.trim() ? Number.parseInt(seed.trim(), 10) : undefined;
       return apiClient.createBenchmark({
         name: name.trim() || undefined,
@@ -145,7 +189,7 @@ export function BenchmarkTab() {
         text: text.trim(),
         language,
         seed: Number.isFinite(parsedSeed) ? parsedSeed : undefined,
-        instruct: instruct.trim() || undefined,
+        instruct: mode === 'models' ? instruct.trim() || undefined : undefined,
         normalize,
         warmup,
         unload_between_models: unloadBetween,
@@ -173,19 +217,50 @@ export function BenchmarkTab() {
   });
 
   const toggleModel = (id: string) => {
-    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+    setActiveSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   };
 
   const measuredGenerations = activeRun?.generations.filter((g) => !g.is_warmup) ?? [];
+  const showInstructColumn = measuredGenerations.some((g) => Boolean(g.instruct));
 
   return (
     <div className="flex flex-col h-full gap-6 pb-8">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Model Benchmark & Compare</h1>
+          <h1 className="text-2xl font-bold tracking-tight">
+            {mode === 'instruct' ? 'Instruction Benchmark & Compare' : 'Model Benchmark & Compare'}
+          </h1>
           <p className="text-sm text-muted-foreground">
-            Run the same prompt sequentially across engines to compare RTF, load time, VRAM, and audio quality, then export as a dataset.
+            {mode === 'instruct'
+              ? 'Run the same cloned voice and prompt across different instructions on engines that support both cloning and steering.'
+              : 'Run the same prompt sequentially across engines to compare RTF, load time, VRAM, and audio quality, then export as a dataset.'}
           </p>
+        </div>
+        <div className="inline-flex rounded-lg border border-border bg-card p-1 text-xs">
+          <button
+            type="button"
+            onClick={() => setMode('models')}
+            className={cn(
+              'px-3 py-1.5 rounded-md transition-colors font-medium',
+              mode === 'models'
+                ? 'bg-accent text-accent-foreground'
+                : 'text-muted-foreground hover:text-foreground',
+            )}
+          >
+            Model Compare
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode('instruct')}
+            className={cn(
+              'px-3 py-1.5 rounded-md transition-colors font-medium',
+              mode === 'instruct'
+                ? 'bg-accent text-accent-foreground'
+                : 'text-muted-foreground hover:text-foreground',
+            )}
+          >
+            Instruct Compare
+          </button>
         </div>
       </div>
 
@@ -255,15 +330,24 @@ export function BenchmarkTab() {
                 placeholder="42"
               />
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="bench-instruct">Instruct (opt.)</Label>
-              <Input
-                id="bench-instruct"
-                value={instruct}
-                onChange={(e) => setInstruct(e.target.value)}
-                placeholder="calm tone"
-              />
-            </div>
+            {mode === 'models' && (
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="bench-instruct">Instruct (opt.)</Label>
+                  <InstructHelpButton
+                    engine={activeHelpEngine}
+                    onInsert={(val) => setInstruct(val)}
+                    className="h-5 w-5"
+                  />
+                </div>
+                <Input
+                  id="bench-instruct"
+                  value={instruct}
+                  onChange={(e) => setInstruct(e.target.value)}
+                  placeholder="calm tone"
+                />
+              </div>
+            )}
           </div>
 
           <div className="flex flex-wrap gap-4 text-xs pt-1">
@@ -318,29 +402,95 @@ export function BenchmarkTab() {
             )}
           </div>
 
+          {mode === 'instruct' && (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-1.5">
+                  <Label>Instructions to Compare ({instructRows.length})</Label>
+                  <InstructHelpButton
+                    engine={activeHelpEngine}
+                    onInsert={(val) => setInstructRows((prev) => [...prev, val])}
+                    className="h-5 w-5"
+                  />
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 text-xs gap-1"
+                  onClick={() => setInstructRows((prev) => [...prev, ''])}
+                >
+                  <Plus className="h-3 w-3" />
+                  Add
+                </Button>
+              </div>
+              <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                {instructRows.map((rowVal, idx) => (
+                  <div key={idx} className="flex items-center gap-1.5">
+                    <Input
+                      value={rowVal}
+                      onChange={(e) => {
+                        const next = e.target.value;
+                        setInstructRows((prev) => prev.map((v, i) => (i === idx ? next : v)));
+                      }}
+                      placeholder={
+                        idx === 0 ? '(baseline / no instruct)' : 'e.g. emotions.angry=3.0'
+                      }
+                      className="h-8 text-xs font-mono"
+                    />
+                    <InstructHelpButton
+                      engine={activeHelpEngine}
+                      onInsert={(val) =>
+                        setInstructRows((prev) => prev.map((v, i) => (i === idx ? val : v)))
+                      }
+                      className="h-7 w-7 shrink-0"
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive"
+                      disabled={instructRows.length <= 1}
+                      onClick={() =>
+                        setInstructRows((prev) => prev.filter((_, i) => i !== idx))
+                      }
+                      title="Remove instruction row"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <Label>Model Matrix ({selectedIds.length} selected)</Label>
+              <Label>
+                {mode === 'instruct'
+                  ? `Cloning + Instruct Models (${activeSelectedIds.length} selected)`
+                  : `Model Matrix (${activeSelectedIds.length} selected)`}
+              </Label>
               <div className="flex gap-2">
                 <button
                   type="button"
                   className="text-xs text-muted-foreground hover:text-foreground"
-                  onClick={() => setSelectedIds(MATRIX_OPTIONS.map((m) => m.id))}
+                  onClick={() => setActiveSelectedIds(activeMatrixOptions.map((m) => m.id))}
                 >
                   Select all
                 </button>
                 <button
                   type="button"
                   className="text-xs text-muted-foreground hover:text-foreground"
-                  onClick={() => setSelectedIds([])}
+                  onClick={() => setActiveSelectedIds([])}
                 >
                   Clear
                 </button>
               </div>
             </div>
             <div className="grid grid-cols-2 gap-1.5 max-h-56 overflow-y-auto pr-1">
-              {MATRIX_OPTIONS.map((opt) => {
-                const checked = selectedIds.includes(opt.id);
+              {activeMatrixOptions.map((opt) => {
+                const checked = activeSelectedIds.includes(opt.id);
                 return (
                   <button
                     key={opt.id}
@@ -360,11 +510,11 @@ export function BenchmarkTab() {
             </div>
           </div>
 
-          {selectedIds.length > 0 && (
+          {activeSelectedIds.length > 0 && (
             <div className="space-y-1.5">
               <Label className="text-xs">Profile per Selected Model</Label>
               <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
-                {MATRIX_OPTIONS.filter((opt) => selectedIds.includes(opt.id)).map((opt) => {
+                {activeMatrixOptions.filter((opt) => activeSelectedIds.includes(opt.id)).map((opt) => {
                   const compatible = profiles.filter((p) =>
                     isProfileCompatibleWithEngine(p, opt.target.engine),
                   );
@@ -414,7 +564,13 @@ export function BenchmarkTab() {
 
           <Button
             className="w-full"
-            disabled={!text.trim() || selectedIds.length === 0 || hasMissingProfile || createMutation.isPending}
+            disabled={
+              !text.trim() ||
+              activeSelectedIds.length === 0 ||
+              (mode === 'instruct' && instructRows.length === 0) ||
+              hasMissingProfile ||
+              createMutation.isPending
+            }
             onClick={() => createMutation.mutate()}
           >
             {createMutation.isPending ? (
@@ -513,6 +669,7 @@ export function BenchmarkTab() {
                   <thead>
                     <tr className="border-b border-border text-muted-foreground text-left">
                       <th className="py-2 pr-3">Model</th>
+                      {showInstructColumn && <th className="py-2 pr-3">Instruct</th>}
                       <th className="py-2 pr-3">Status</th>
                       <th className="py-2 pr-3">Audio</th>
                       <th className="py-2 pr-3">Dur (s)</th>
@@ -532,6 +689,20 @@ export function BenchmarkTab() {
                           {gen.engine}
                           {gen.model_size ? ` (${gen.model_size})` : ''}
                         </td>
+                        {showInstructColumn && (
+                          <td className="py-2.5 pr-3 max-w-44">
+                            {gen.instruct ? (
+                              <span
+                                className="inline-block font-mono text-[10px] text-accent/90 bg-accent/10 rounded px-1.5 py-0.5 truncate max-w-full"
+                                title={gen.instruct}
+                              >
+                                {gen.instruct}
+                              </span>
+                            ) : (
+                              <span className="text-muted-foreground">(baseline)</span>
+                            )}
+                          </td>
+                        )}
                         <td className="py-2.5 pr-3">
                           <span
                             className={cn(

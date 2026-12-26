@@ -100,6 +100,10 @@ export const ENGINE_LANGUAGES: Record<string, readonly LanguageCode[]> = {
   ],
   breeze: ['en', 'zh'],
   velvet: ['en'],
+  zonos3: [
+    'en', 'fr', 'de', 'es', 'it', 'pt', 'ja', 'zh', 'ko', 'ar',
+    'da', 'nl', 'fi', 'el', 'he', 'hi', 'ms', 'no', 'pl', 'ru', 'sv', 'tr',
+  ],
 } as const;
 
 /** Helper: get language options for a given engine. */

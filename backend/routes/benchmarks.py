@@ -176,6 +176,7 @@ async def create_benchmark(
                 "engine": target.engine,
                 "model_size": model_size,
                 "profile_id": resolved_profile.id,
+                "instruct": target.instruct if target.instruct is not None else data.instruct,
             }
         )
 
@@ -206,6 +207,15 @@ async def create_benchmark(
         engine = target["engine"] or "qwen"
         model_size = target["model_size"]
         target_profile_id = target["profile_id"] or run_profile_id
+        target_instruct = target.get("instruct")
+        if target_instruct == "":
+            target_instruct = None
+        next_target = normalized_targets[idx + 1] if idx + 1 < len(normalized_targets) else None
+        same_as_next = (
+            next_target is not None
+            and next_target.get("engine") == engine
+            and next_target.get("model_size") == model_size
+        )
         passes = [True, False] if data.warmup else [False]
         for pass_idx, is_warmup in enumerate(passes):
             gen_id = str(uuid.uuid4())
@@ -217,7 +227,7 @@ async def create_benchmark(
                 duration=0.0,
                 seed=data.seed,
                 db=db,
-                instruct=data.instruct,
+                instruct=target_instruct,
                 generation_id=gen_id,
                 status="queued",
                 engine=engine,
@@ -242,10 +252,12 @@ async def create_benchmark(
                     seed=data.seed,
                     normalize=data.normalize,
                     effects_chain=None,
-                    instruct=data.instruct,
+                    instruct=target_instruct,
                     mode="generate",
                     unload_before=is_first_overall and data.unload_between_models,
-                    unload_after=is_last_pass_for_model and data.unload_between_models,
+                    unload_after=is_last_pass_for_model
+                    and data.unload_between_models
+                    and not same_as_next,
                 ),
             )
 
