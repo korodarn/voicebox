@@ -33,7 +33,8 @@ const MATRIX_OPTIONS: MatrixOption[] = [
   { id: 'luxtts', label: 'LuxTTS', target: { engine: 'luxtts' } },
   { id: 'velvet:small', label: 'VelvetVoice Small', target: { engine: 'velvet', model_size: 'small' } },
   { id: 'velvet:mini', label: 'VelvetVoice Mini', target: { engine: 'velvet', model_size: 'mini' } },
-  { id: 'zonos3', label: 'ZONOS3-Mini', target: { engine: 'zonos3', model_size: 'mini' } },
+  { id: 'zonos3:mini', label: 'ZONOS3-Mini (GPU)', target: { engine: 'zonos3', model_size: 'mini' } },
+  { id: 'zonos3:mini-cpu', label: 'ZONOS3-Mini (CPU)', target: { engine: 'zonos3', model_size: 'mini-cpu' } },
   { id: 'breeze:eager', label: 'Breeze TTS 2 (Eager)', target: { engine: 'breeze', model_size: 'eager' } },
   { id: 'breeze:fast', label: 'Breeze TTS 2 (Fast)', target: { engine: 'breeze', model_size: 'fast' } },
   { id: 'chatterbox', label: 'Chatterbox', target: { engine: 'chatterbox' } },
@@ -74,7 +75,7 @@ export function BenchmarkTab() {
   const [seed, setSeed] = useState('42');
   const [instruct, setInstruct] = useState('');
   const [instructRows, setInstructRows] = useState<string[]>(DEFAULT_INSTRUCT_ROWS);
-  const [instructSelectedIds, setInstructSelectedIds] = useState<string[]>(['zonos3']);
+  const [instructSelectedIds, setInstructSelectedIds] = useState<string[]>(['zonos3:mini']);
   const [warmup, setWarmup] = useState(true);
   const [unloadBetween, setUnloadBetween] = useState(true);
   const [normalize, setNormalize] = useState(true);

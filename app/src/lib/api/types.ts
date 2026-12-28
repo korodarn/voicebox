@@ -70,7 +70,7 @@ export interface GenerationRequest {
   text: string;
   language: LanguageCode;
   seed?: number;
-  model_size?: '1.7B' | '0.6B' | '1B' | '3B' | 'eager' | 'fast' | 'small' | 'mini';
+  model_size?: '1.7B' | '0.6B' | '1B' | '3B' | 'eager' | 'fast' | 'small' | 'mini' | 'mini-cpu';
   engine?:
     | 'qwen'
     | 'qwen_custom_voice'

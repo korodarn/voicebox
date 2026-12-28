@@ -16,7 +16,7 @@ const generationSchema = z.object({
   text: z.string().min(1, '').max(50000),
   language: z.enum(LANGUAGE_CODES as [LanguageCode, ...LanguageCode[]]),
   seed: z.number().int().optional(),
-  modelSize: z.enum(['1.7B', '0.6B', '1B', '3B', 'eager', 'fast', 'small', 'mini']).optional(),
+  modelSize: z.enum(['1.7B', '0.6B', '1B', '3B', 'eager', 'fast', 'small', 'mini', 'mini-cpu']).optional(),
   instruct: z.string().max(500).optional(),
   engine: z
     .enum([
@@ -87,7 +87,12 @@ export function useGenerationForm(options: UseGenerationFormOptions = {}) {
     try {
       const engine = data.engine || 'qwen';
       const hasModelSizes =
-        engine === 'qwen' || engine === 'qwen_custom_voice' || engine === 'tada';
+        engine === 'qwen' ||
+        engine === 'qwen_custom_voice' ||
+        engine === 'tada' ||
+        engine === 'breeze' ||
+        engine === 'velvet' ||
+        engine === 'zonos3';
       const supportsInstruct = engineSupportsInstruct(engine);
       const effectsChain = options.getEffectsChain?.();
       // This now returns immediately with status="generating"

@@ -83,10 +83,16 @@ const ENGINE_OPTIONS = [
     modelName: 'velvet-mini',
   },
   {
-    value: 'zonos3',
-    label: 'ZONOS3-Mini (100M active MoE, Apache 2.0)',
+    value: 'zonos3:mini',
+    label: 'ZONOS3-Mini',
     engine: 'zonos3',
     modelName: 'zonos3-mini',
+  },
+  {
+    value: 'zonos3:mini-cpu',
+    label: 'ZONOS3-Mini CPU',
+    engine: 'zonos3',
+    modelName: 'zonos3-mini-cpu',
   },
 ] as const;
 
@@ -135,6 +141,7 @@ function getSelectValue(engine: string, modelSize?: string): string {
   if (engine === 'tada') return `tada:${modelSize || '1B'}`;
   if (engine === 'breeze') return `breeze:${modelSize || 'eager'}`;
   if (engine === 'velvet') return `velvet:${modelSize || 'small'}`;
+  if (engine === 'zonos3') return `zonos3:${modelSize === 'mini-cpu' ? 'mini-cpu' : 'mini'}`;
   return engine;
 }
 
@@ -186,6 +193,15 @@ export function applyEngineSelection(form: UseFormReturn<GenerationFormValues>, 
     form.setValue('engine', 'velvet');
     form.setValue('modelSize', modelSize as 'small' | 'mini');
     form.setValue('language', 'en');
+  } else if (value.startsWith('zonos3:')) {
+    const [, modelSize] = value.split(':');
+    form.setValue('engine', 'zonos3');
+    form.setValue('modelSize', modelSize as 'mini' | 'mini-cpu');
+    const currentLang = form.getValues('language');
+    const available = getLanguageOptionsForEngine('zonos3');
+    if (!available.some((l) => l.value === currentLang)) {
+      form.setValue('language', available[0]?.value ?? 'en');
+    }
   } else {
     form.setValue('engine', value as GenerationFormValues['engine']);
     form.setValue('modelSize', undefined as unknown as '1.7B' | '0.6B');
@@ -234,7 +250,7 @@ export function EngineModelSelector({ form, compact, selectedProfile }: EngineMo
 
   const itemClass = compact ? 'text-xs text-muted-foreground' : undefined;
   const triggerClass = compact
-    ? 'h-8 text-xs bg-card border-border rounded-full hover:bg-background/50 transition-all'
+    ? 'h-8 text-xs bg-card border-border rounded-full hover:bg-background/50 transition-all whitespace-nowrap overflow-hidden'
     : undefined;
 
   return (

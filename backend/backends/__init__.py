@@ -579,6 +579,40 @@ def _get_non_qwen_tts_configs() -> list[ModelConfig]:
             ],
         ),
         ModelConfig(
+            model_name="zonos3-mini-cpu",
+            display_name="ZONOS3-Mini CPU (800M / 100M active MoE, fp32)",
+            engine="zonos3",
+            hf_repo_id="Zyphra/ZONOS3-Mini",
+            licence="Apache-2.0",
+            model_size="mini-cpu",
+            size_mb=3500,
+            supports_instruct=True,
+            languages=[
+                "en",
+                "fr",
+                "de",
+                "es",
+                "it",
+                "pt",
+                "ja",
+                "zh",
+                "ko",
+                "ar",
+                "da",
+                "nl",
+                "fi",
+                "el",
+                "he",
+                "hi",
+                "ms",
+                "no",
+                "pl",
+                "ru",
+                "sv",
+                "tr",
+            ],
+        ),
+        ModelConfig(
             model_name="velvet-small",
             display_name="VelvetVoice Small (Fast CPU/GPU)",
             engine="velvet",
@@ -832,7 +866,7 @@ async def load_engine_model(engine: str, model_size: str = "default") -> None:
     backend = get_tts_backend_for_engine(engine)
     if engine in ("qwen", "qwen_custom_voice"):
         load = partial(backend.load_model_async, model_size)
-    elif engine == "tada":
+    elif engine in ("tada", "breeze", "velvet", "zonos3"):
         load = partial(backend.load_model, model_size)
     else:
         load = backend.load_model
@@ -931,7 +965,7 @@ def unload_model_by_config(config: ModelConfig) -> bool:
             return True
         return False
 
-    if config.engine == "qwen_custom_voice":
+    if config.engine in ("qwen_custom_voice", "tada", "breeze", "velvet", "zonos3"):
         backend = get_tts_backend_for_engine(config.engine)
         loaded_size = getattr(backend, "_current_model_size", None) or getattr(backend, "model_size", None)
         if backend.is_loaded() and loaded_size == config.model_size:
@@ -1082,7 +1116,7 @@ def check_model_loaded(config: ModelConfig) -> bool:
             loaded_size = getattr(tts_model, "_current_model_size", None) or getattr(tts_model, "model_size", None)
             return tts_model.is_loaded() and loaded_size == config.model_size
 
-        if config.engine in ("qwen_custom_voice", "tada"):
+        if config.engine in ("qwen_custom_voice", "tada", "breeze", "velvet", "zonos3"):
             backend = get_tts_backend_for_engine(config.engine)
             loaded_size = getattr(backend, "_current_model_size", None) or getattr(backend, "model_size", None)
             return backend.is_loaded() and loaded_size == config.model_size
@@ -1104,7 +1138,7 @@ def get_model_load_func(config: ModelConfig):
     if config.engine == "qwen":
         return lambda: tts.get_tts_model().load_model(config.model_size)
 
-    if config.engine == "qwen_custom_voice":
+    if config.engine in ("qwen_custom_voice", "tada", "breeze", "velvet", "zonos3"):
         return lambda: get_tts_backend_for_engine(config.engine).load_model(config.model_size)
 
     if config.engine == "qwen_llm":

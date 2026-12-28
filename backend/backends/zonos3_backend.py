@@ -229,7 +229,7 @@ class Zonos3TTSBackend:
         if self.is_loaded():
             self.unload_model()
 
-        device_str = get_torch_device()
+        device_str = "cpu" if model_size == "mini-cpu" else get_torch_device()
         device = torch.device(device_str)
         # Use bfloat16 on CUDA for speed & low VRAM (~1.7-2 GB); float32 on CPU/MPS
         dtype = torch.bfloat16 if device.type == "cuda" else torch.float32
@@ -346,8 +346,13 @@ class Zonos3TTSBackend:
         if seed is not None:
             request["seed"] = int(seed)
 
-        device = torch.device(self.device or get_torch_device())
+        default_device = "cpu" if self.model_size == "mini-cpu" else get_torch_device()
+        device = torch.device(self.device or default_device)
         dtype = torch.bfloat16 if device.type == "cuda" else torch.float32
+        if device.type == "cpu":
+            # Force embedding mode on CPU so we use the 50 MB CPU MECT-B2 speaker
+            # embedder instead of the CUDA-only dual-codec reference encoder (~7 GiB VRAM).
+            request["speaker_mode"] = "embedding"
 
         result = synthesize(
             self._lm,

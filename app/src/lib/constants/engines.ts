@@ -42,7 +42,7 @@ export function ttsModelName(engine: string | undefined, modelSize: string | und
     case 'velvet':
       return modelSize === 'mini' ? 'velvet-mini' : 'velvet-small';
     case 'zonos3':
-      return 'zonos3-mini';
+      return modelSize === 'mini-cpu' ? 'zonos3-mini-cpu' : 'zonos3-mini';
     case 'qwen_custom_voice':
       return `qwen-custom-voice-${modelSize === '0.6B' ? '0.6B' : '1.7B'}`;
     default:
