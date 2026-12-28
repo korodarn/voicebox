@@ -71,6 +71,12 @@ const MODEL_DESCRIPTIONS: Record<string, string> = {
     'HumeAI TADA 3B Multilingual — built on Llama 3.2 3B. Supports 10 languages with high-fidelity voice cloning via text-acoustic dual alignment.',
   kokoro:
     'Kokoro 82M by hexgrad. Tiny 82M-parameter TTS that runs at CPU realtime. Supports 8 languages with pre-built voice styles. Apache 2.0 licensed.',
+  'kokoro-cpu':
+    'Kokoro 82M (CPU) by hexgrad. Forces pure CPU execution using the same downloaded weights for like-for-like local speed comparisons. Apache 2.0 licensed.',
+  'kokoro-francis-ft':
+    'Kokoro 82M with decoder + F0/N predictor weights fine-tuned on Francis (3 real + 30 Breeze synthetic clips).',
+  'kokoro-francis-ft-cpu':
+    'Kokoro 82M (Francis FT, CPU) — pure CPU execution with 0 MB VRAM for like-for-like speed comparison.',
   omnivoice:
     'OmniVoice by k2-fsa. Zero-shot voice cloning via a diffusion language model, plus attribute-based voice design (gender, age, pitch, accent). The model covers 600+ languages; Voicebox exposes the 23 in its own language list. 24kHz output. NON-COMMERCIAL: the weights are CC-BY-NC (code is Apache 2.0; the bundled Higgs Audio V2 codec is under the Boson community licence), so do not use output commercially.',
   'breeze-tts-2-eager':
@@ -85,10 +91,16 @@ const MODEL_DESCRIPTIONS: Record<string, string> = {
     'ZONOS3-Mini by Zyphra. Hybrid Gated-DeltaNet + latent MoE (800M total / 100M active) for fast, low-VRAM zero-shot cloning at 44.1kHz with 65 activation-steering controls (emotions, moods, delivery, textures, accents). Apache 2.0 weights.',
   'zonos3-mini-cpu':
     'ZONOS3-Mini (CPU) by Zyphra. Forces CPU execution in fp32 using the same downloaded weights so you can benchmark local CPU performance against GPU. Apache 2.0 weights.',
+  'pocket-tts':
+    'Pocket TTS by Kyutai. ~100M-parameter continuous audio LM designed for ~6x realtime CPU synthesis at 24kHz. Uses public built-in voices out of the box; accept terms on huggingface.co/kyutai/pocket-tts and set HF_TOKEN to enable zero-shot cloning.',
+  'gpt-sovits':
+    'GPT-SoVITS HTTP adapter targeting api_v2.py (default http://127.0.0.1:9880, override with GPT_SOVITS_URL). Keeps GPT-SoVITS out-of-process with zero venv conflicts. Supports v2/v2Pro/v3/v4 and emotion reference swapping via the Instruct field.',
   'qwen-custom-voice-1.7B':
     'Qwen3-TTS CustomVoice 1.7B by Alibaba. 9 premium preset voices with instruct-based style control for tone, emotion, and prosody. Supports 10 languages.',
   'qwen-custom-voice-0.6B':
     'Qwen3-TTS CustomVoice 0.6B by Alibaba. Lightweight version with the same 9 preset voices and instruct control. Faster inference for lower-end hardware.',
+  'qwen-custom-voice-0.6B-francis':
+    'Qwen3-TTS 0.6B fine-tuned on Francis (1 real anchor + 30 Breeze TTS 2 synthetic clips, ~3.5 min). Baked-in speaker embedding (francis) with instruct support.',
   'qwen-voice-design-1.7B':
     'Qwen3-TTS VoiceDesign 1.7B by Alibaba. Builds a voice from a written description instead of reference audio or a preset. Supports the same 10 languages.',
   'whisper-base':
@@ -438,7 +450,9 @@ export function ModelManagement() {
         m.model_name.startsWith('omnivoice') ||
         m.model_name.startsWith('breeze-tts-2') ||
         m.model_name.startsWith('velvet-') ||
-        m.model_name.startsWith('zonos3-'),
+        m.model_name.startsWith('zonos3-') ||
+        m.model_name.startsWith('pocket-tts') ||
+        m.model_name.startsWith('gpt-sovits'),
     ) ?? [];
   const whisperModels = modelStatus?.models.filter((m) => m.model_name.startsWith('whisper')) ?? [];
   const llmModels = modelStatus?.models.filter((m) => m.model_name.startsWith('qwen3-')) ?? [];

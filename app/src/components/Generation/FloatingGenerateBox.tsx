@@ -1,10 +1,17 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMatchRoute } from '@tanstack/react-router';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Dices, Loader2, SlidersHorizontal, Sparkles, Wand2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Form, FormControl, FormField, FormItem, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import {
@@ -47,6 +54,8 @@ export function FloatingGenerateBox({
   const { data: selectedProfile } = useProfile(selectedProfileId || '');
   const { data: profiles } = useProfiles();
   const [isExpanded, setIsExpanded] = useState(false);
+  const [pocketSettingsOpen, setPocketSettingsOpen] = useState(false);
+  const queryClient = useQueryClient();
   const [isInstructExpanded, setIsInstructExpanded] = useState(false);
   const [selectedPresetId, setSelectedPresetId] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -169,7 +178,9 @@ export function FloatingGenerateBox({
     | 'omnivoice'
     | 'breeze'
     | 'velvet'
-    | 'zonos3';
+    | 'zonos3'
+    | 'pocket_tts'
+    | 'gpt_sovits';
   useEffect(() => {
     if (selectedProfile?.language) {
       form.setValue('language', selectedProfile.language as LanguageCode);
@@ -646,6 +657,14 @@ export function FloatingGenerateBox({
                     <EngineModelSelector form={form} compact />
                   </FormItem>
 
+                  {watchedEngine === 'pocket_tts' && (
+                    <PocketStepsButton
+                      open={pocketSettingsOpen}
+                      onOpenChange={setPocketSettingsOpen}
+                      queryClient={queryClient}
+                    />
+                  )}
+
                   <FormItem className="flex-1 space-y-0">
                     <Select
                       value={selectedPresetId || 'none'}
@@ -710,5 +729,87 @@ export function FloatingGenerateBox({
         </Form>
       </motion.div>
     </motion.div>
+  );
+}
+
+function PocketStepsButton({
+  open,
+  onOpenChange,
+  queryClient,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  queryClient: ReturnType<typeof useQueryClient>;
+}) {
+  const { data } = useQuery({
+    queryKey: ['pocketTTSSettings'],
+    queryFn: () => apiClient.getPocketTTSSettings(),
+    staleTime: 10000,
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: (steps: number) => apiClient.setPocketTTSSettings(steps),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['pocketTTSSettings'] });
+      onOpenChange(false);
+    },
+  });
+
+  const currentSteps = data?.decode_steps ?? 4;
+  const presets = data?.presets ?? [
+    { steps: 1, temp: 0.3, noise_clamp: null, label: '1 step (Fastest · RTF ~0.23)' },
+    { steps: 4, temp: 0.2, noise_clamp: 3.0, label: '4 steps (Balanced · RTF ~0.33, sim 0.70)' },
+    { steps: 8, temp: 0.15, noise_clamp: 2.5, label: '8 steps (Cleanest · RTF ~0.48)' },
+  ];
+
+  return (
+    <>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={() => onOpenChange(true)}
+        className="h-8 text-xs rounded-full bg-card border-border px-3 whitespace-nowrap hover:bg-background/50"
+        title="Adjust Pocket TTS decode steps (speed vs articulation)"
+      >
+        <SlidersHorizontal className="h-3 w-3 mr-1" />
+        {currentSteps} steps
+      </Button>
+
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Pocket TTS Decode Steps</DialogTitle>
+            <DialogDescription>
+              Trade CPU generation speed for cleaner articulation and fewer garbled frames.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2 pt-1">
+            {presets.map((p) => {
+              const active = p.steps === currentSteps;
+              return (
+                <button
+                  key={p.steps}
+                  type="button"
+                  disabled={updateMutation.isPending}
+                  onClick={() => updateMutation.mutate(p.steps)}
+                  className={cn(
+                    'w-full text-left rounded-lg border px-3 py-2.5 text-xs transition-colors',
+                    active
+                      ? 'border-accent bg-accent/15 text-foreground font-medium'
+                      : 'border-border bg-card hover:bg-muted/50 text-muted-foreground',
+                  )}
+                >
+                  <div className="text-foreground font-medium">{p.label}</div>
+                  <div className="text-[11px] text-muted-foreground mt-0.5">
+                    temp={p.temp} · noise_clamp={p.noise_clamp ?? 'none'}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

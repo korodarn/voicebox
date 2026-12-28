@@ -16,11 +16,13 @@ Languages supported: zh, en, ja, ko, de, fr, ru, pt, es, it
 
 import asyncio
 import logging
+from pathlib import Path
 from typing import Optional
 
 import numpy as np
 import torch
 
+from .. import config
 from . import TTSBackend, LANGUAGE_CODE_TO_NAME
 from .base import (
     is_model_cached,
@@ -55,6 +57,16 @@ QWEN_CV_HF_REPOS = {
 }
 
 
+def get_francis_ft_dir() -> Path:
+    return config.get_data_dir() / "finetunes" / "qwen3_0.6b_francis"
+
+
+if (get_francis_ft_dir() / "model.safetensors").is_file():
+    QWEN_CUSTOM_VOICES.append(
+        ("francis", "Francis (FT)", "female", "en", "Fine-tuned Qwen3-TTS 0.6B voice from Breeze TTS 2 synthetic dataset")
+    )
+
+
 class QwenCustomVoiceBackend:
     """Qwen3-TTS CustomVoice backend — preset speakers with instruct control."""
 
@@ -71,12 +83,16 @@ class QwenCustomVoiceBackend:
         return self.model is not None
 
     def _get_model_path(self, model_size: str) -> str:
+        if model_size == "0.6B-francis":
+            return str(get_francis_ft_dir())
         if model_size not in QWEN_CV_HF_REPOS:
             raise ValueError(f"Unknown model size: {model_size}")
         return QWEN_CV_HF_REPOS[model_size]
 
     def _is_model_cached(self, model_size: Optional[str] = None) -> bool:
         size = model_size or self.model_size
+        if size == "0.6B-francis":
+            return (get_francis_ft_dir() / "model.safetensors").is_file()
         return is_model_cached(self._get_model_path(size))
 
     async def load_model_async(self, model_size: Optional[str] = None) -> None:
@@ -113,10 +129,21 @@ class QwenCustomVoiceBackend:
                     low_cpu_mem_usage=False,
                 )
             else:
+                torch.set_float32_matmul_precision("high")
+                torch.backends.cuda.matmul.allow_tf32 = True
+                torch.backends.cudnn.allow_tf32 = True
+                try:
+                    import flash_attn  # noqa: F401
+
+                    attn_impl = "flash_attention_2"
+                except ImportError:
+                    attn_impl = "sdpa"
+                logger.info("Using attn_implementation=%s for Qwen CustomVoice", attn_impl)
                 self.model = Qwen3TTSModel.from_pretrained(
                     model_path,
                     device_map=self.device,
                     torch_dtype=torch.bfloat16,
+                    attn_implementation=attn_impl,
                 )
 
         self._current_model_size = model_size
@@ -183,9 +210,11 @@ class QwenCustomVoiceBackend:
         Returns:
             Tuple of (audio_array, sample_rate)
         """
-        await self.load_model_async(None)
-
         speaker = voice_prompt.get("preset_voice_id") or QWEN_CV_DEFAULT_SPEAKER
+        if speaker.lower() == "francis":
+            await self.load_model_async("0.6B-francis")
+        else:
+            await self.load_model_async(None)
 
         def _generate_sync():
             if seed is not None:

@@ -18,10 +18,12 @@ Languages supported (via misaki G2P):
 import asyncio
 import logging
 import os
+from pathlib import Path
 from typing import Optional
 
 import numpy as np
 
+from .. import config
 from . import TTSBackend
 from .base import (
     get_torch_device,
@@ -108,6 +110,49 @@ KOKORO_VOICES = [
     ("zm_yunyang", "Yunyang", "male", "zh"),
 ]
 
+
+def get_custom_voices_dir() -> Path:
+    """Directory holding custom Kokoro voicepack .pt tensors (e.g. from scripts/kokoro_voicewalk.py)."""
+    return config.get_data_dir() / "kokoro_voices"
+
+
+def get_francis_ft_ckpt() -> Path:
+    """Path to the fine-tuned Kokoro-82M state_dict for Francis."""
+    return config.get_data_dir() / "finetunes" / "kokoro_francis_ft" / "kokoro_francis.pth"
+
+
+def list_custom_kokoro_voices() -> list[tuple[str, str, str, str]]:
+    """Discover custom *.pt voicepacks in data/kokoro_voices/."""
+    voices_dir = get_custom_voices_dir()
+    if not voices_dir.is_dir():
+        return []
+    found: list[tuple[str, str, str, str]] = []
+    builtin_ids = {vid for vid, *_ in KOKORO_VOICES}
+    for pt_path in sorted(voices_dir.glob("*.pt")):
+        voice_id = pt_path.stem
+        if voice_id in builtin_ids:
+            continue
+        display_name = voice_id
+        for prefix in ("af_", "am_", "bf_", "bm_", "ef_", "em_", "ff_", "hf_", "hm_", "if_", "im_", "jf_", "jm_", "pf_", "pm_", "zf_", "zm_"):
+            if display_name.startswith(prefix):
+                display_name = display_name[len(prefix):]
+                break
+        display_name = f"{display_name.replace('_', ' ').title()} (Custom)"
+        gender = "male" if len(voice_id) > 2 and voice_id[1] == "m" and voice_id[2] == "_" else "female"
+        found.append((voice_id, display_name, gender, "en"))
+    return found
+
+
+def get_all_kokoro_voices() -> list[tuple[str, str, str, str]]:
+    """Return built-in KOKORO_VOICES plus any discovered custom voicepacks."""
+    return [*KOKORO_VOICES, *list_custom_kokoro_voices()]
+
+
+# Populate KOKORO_VOICES at import time so preset pickers and profile validators see custom packs.
+_initial_custom = list_custom_kokoro_voices()
+if _initial_custom:
+    KOKORO_VOICES.extend(_initial_custom)
+
 # Map our ISO language codes to Kokoro lang_code characters
 LANG_CODE_MAP = {
     "en": "a",  # American English
@@ -127,20 +172,21 @@ class KokoroTTSBackend:
     def __init__(self):
         self._model = None
         self._pipelines: dict = {}  # lang_code -> KPipeline
+        self._custom_voice_cache: dict[str, object] = {}
         self._device: Optional[str] = None
         self.model_size = "default"
+        self._current_model_size: Optional[str] = None
 
-    def _get_device(self) -> str:
-        """Select device. Kokoro supports CUDA and CPU. MPS needs fallback env var."""
-        device = get_torch_device(allow_mps=False)
-        # Kokoro can use MPS but requires PYTORCH_ENABLE_MPS_FALLBACK=1
-        # For now, skip MPS to avoid user confusion — CPU is already realtime
-        return device
+    def _get_device(self, model_size: str = "default") -> str:
+        """Select device. '*cpu' forces pure CPU; otherwise CUDA/CPU (MPS skipped)."""
+        if model_size in ("cpu", "francis-ft-cpu"):
+            return "cpu"
+        return get_torch_device(allow_mps=False)
 
     @property
     def device(self) -> str:
         if self._device is None:
-            self._device = self._get_device()
+            self._device = self._get_device(self._current_model_size or self.model_size)
         return self._device
 
     def is_loaded(self) -> bool:
@@ -153,6 +199,8 @@ class KokoroTTSBackend:
         """Check if Kokoro model files are cached locally."""
         from .base import is_model_cached
 
+        if model_size in ("francis-ft", "francis-ft-cpu"):
+            return get_francis_ft_ckpt().is_file()
         return is_model_cached(
             KOKORO_HF_REPO,
             required_files=["config.json", "kokoro-v1_0.pth"],
@@ -160,26 +208,46 @@ class KokoroTTSBackend:
 
     async def load_model(self, model_size: str = "default") -> None:
         """Load the Kokoro model."""
-        if self._model is not None:
+        if self._model is not None and self._current_model_size == model_size:
             return
-        await asyncio.to_thread(self._load_model_sync)
+        await asyncio.to_thread(self._load_model_sync, model_size)
 
-    def _load_model_sync(self):
+    def _load_model_sync(self, model_size: str = "default"):
         """Synchronous model loading."""
-        model_name = "kokoro"
-        is_cached = self._is_model_cached()
-        # Re-resolve per load: the GPU self-test or device preference may have changed.
-        self._device = None
+        if self._model is not None:
+            self.unload_model()
+
+        model_name = (
+            "kokoro-francis-ft-cpu"
+            if model_size == "francis-ft-cpu"
+            else "kokoro-francis-ft"
+            if model_size == "francis-ft"
+            else "kokoro-cpu"
+            if model_size == "cpu"
+            else "kokoro"
+        )
+        is_cached = self._is_model_cached(model_size)
+        self._device = self._get_device(model_size)
 
         with model_load_progress(model_name, is_cached):
+            import torch
             from kokoro import KModel
 
-            device = self.device
-            logger.info(f"Loading Kokoro-82M on {device}...")
+            device = self._device
+            logger.info(f"Loading Kokoro-82M ({model_size}) on {device}...")
 
-            self._model = KModel(repo_id=KOKORO_HF_REPO).to(device).eval()
+            model = KModel(repo_id=KOKORO_HF_REPO).to(device).eval()
+            if model_size in ("francis-ft", "francis-ft-cpu"):
+                ckpt_path = get_francis_ft_ckpt()
+                if ckpt_path.is_file():
+                    state = torch.load(str(ckpt_path), map_location=device, weights_only=True)
+                    model.load_state_dict(state)
+                    logger.info("Applied Francis fine-tuned Kokoro weights from %s", ckpt_path)
+            self._model = model
 
-        logger.info("Kokoro-82M loaded successfully")
+        self.model_size = model_size
+        self._current_model_size = model_size
+        logger.info("Kokoro-82M (%s) loaded successfully on %s", model_size, self._device)
 
     def _get_pipeline(self, lang_code: str):
         """Get or create a KPipeline for the given language code."""
@@ -197,12 +265,27 @@ class KokoroTTSBackend:
 
         return self._pipelines[kokoro_lang]
 
+    def _resolve_voice(self, voice_name: str):
+        """Return a loaded torch.Tensor for custom packs in data/kokoro_voices/, else the voice_id string."""
+        custom_path = get_custom_voices_dir() / f"{voice_name}.pt"
+        if custom_path.is_file():
+            import torch
+
+            mtime_key = f"{voice_name}:{custom_path.stat().st_mtime_ns}"
+            if mtime_key not in self._custom_voice_cache:
+                tensor = torch.load(str(custom_path), map_location="cpu", weights_only=True)
+                self._custom_voice_cache[mtime_key] = tensor
+            return self._custom_voice_cache[mtime_key]
+        return voice_name
+
     def unload_model(self) -> None:
         """Unload model to free memory."""
         if self._model is not None:
             del self._model
             self._model = None
             self._pipelines.clear()
+            self._custom_voice_cache.clear()
+            self._current_model_size = None
 
             import torch
 
@@ -262,7 +345,7 @@ class KokoroTTSBackend:
         Returns:
             Tuple of (audio_array, sample_rate)
         """
-        await self.load_model()
+        await self.load_model(self._current_model_size or self.model_size)
 
         voice_name = voice_prompt.get("preset_voice_id") or voice_prompt.get("kokoro_voice") or KOKORO_DEFAULT_VOICE
 
@@ -271,15 +354,16 @@ class KokoroTTSBackend:
 
             if seed is not None:
                 torch.manual_seed(seed)
-                if torch.cuda.is_available():
+                if self._device == "cuda" and torch.cuda.is_available():
                     torch.cuda.manual_seed(seed)
 
             pipeline = self._get_pipeline(language)
+            voice_arg = self._resolve_voice(voice_name)
 
             # Generate all chunks and concatenate
             audio_chunks = []
             with torch.inference_mode():
-                for result in pipeline(text, voice=voice_name, speed=1.0):
+                for result in pipeline(text, voice=voice_arg, speed=1.0):
                     if result.audio is not None:
                         chunk = result.audio
                         if isinstance(chunk, torch.Tensor):

@@ -584,6 +584,26 @@ class ApiClient {
     return this.request<ModelStatusListResponse>('/models/status');
   }
 
+  async getPocketTTSSettings(): Promise<{
+    decode_steps: number;
+    temp: number;
+    noise_clamp: number | null;
+    presets: { steps: number; temp: number; noise_clamp: number | null; label: string }[];
+  }> {
+    return this.request('/models/pocket-tts/settings');
+  }
+
+  async setPocketTTSSettings(decodeSteps: number): Promise<{
+    decode_steps: number;
+    temp: number;
+    noise_clamp: number | null;
+  }> {
+    return this.request('/models/pocket-tts/settings', {
+      method: 'POST',
+      body: JSON.stringify({ decode_steps: decodeSteps }),
+    });
+  }
+
   async getModelsCacheDir(): Promise<{ path: string }> {
     return this.request<{ path: string }>('/models/cache-dir');
   }

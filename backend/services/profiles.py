@@ -42,6 +42,8 @@ CLONING_ENGINES = {
     "breeze",
     "velvet",
     "zonos3",
+    "pocket_tts",
+    "gpt_sovits",
 }
 
 # Engines that synthesise a voice from a natural-language description

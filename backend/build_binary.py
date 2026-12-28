@@ -276,6 +276,14 @@ def build_server(cuda=False, rocm=False):
             # ZONOS3-Mini — hybrid Gated-DeltaNet + latent MoE TTS (vendored).
             "--hidden-import",
             "backend.backends.zonos3_backend",
+            # Kyutai Pocket TTS — ~100M CPU realtime TTS.
+            "--hidden-import",
+            "backend.backends.pocket_backend",
+            "--hidden-import",
+            "pocket_tts",
+            # GPT-SoVITS — HTTP adapter for external api_v2.py server.
+            "--hidden-import",
+            "backend.backends.gpt_sovits_backend",
             "--hidden-import",
             "zyphra_textnorm",
             "--collect-data",

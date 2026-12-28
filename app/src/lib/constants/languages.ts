@@ -104,6 +104,8 @@ export const ENGINE_LANGUAGES: Record<string, readonly LanguageCode[]> = {
     'en', 'fr', 'de', 'es', 'it', 'pt', 'ja', 'zh', 'ko', 'ar',
     'da', 'nl', 'fi', 'el', 'he', 'hi', 'ms', 'no', 'pl', 'ru', 'sv', 'tr',
   ],
+  pocket_tts: ['en'],
+  gpt_sovits: ['en', 'zh', 'ja', 'ko'],
 } as const;
 
 /** Helper: get language options for a given engine. */

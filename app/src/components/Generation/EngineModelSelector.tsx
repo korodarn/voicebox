@@ -36,6 +36,12 @@ const ENGINE_OPTIONS = [
     modelName: 'qwen-custom-voice-0.6B',
   },
   {
+    value: 'qwen_custom_voice:0.6B-francis',
+    label: 'Qwen3-TTS 0.6B (Francis FT)',
+    engine: 'qwen_custom_voice',
+    modelName: 'qwen-custom-voice-0.6B-francis',
+  },
+  {
     value: 'qwen_voice_design',
     label: 'Qwen VoiceDesign 1.7B',
     engine: 'qwen_voice_design',
@@ -51,7 +57,10 @@ const ENGINE_OPTIONS = [
   },
   { value: 'tada:1B', label: 'TADA 1B', engine: 'tada', modelName: 'tada-1b' },
   { value: 'tada:3B', label: 'TADA 3B Multilingual', engine: 'tada', modelName: 'tada-3b-ml' },
-  { value: 'kokoro', label: 'Kokoro 82M', engine: 'kokoro', modelName: 'kokoro' },
+  { value: 'kokoro:default', label: 'Kokoro 82M', engine: 'kokoro', modelName: 'kokoro' },
+  { value: 'kokoro:cpu', label: 'Kokoro 82M CPU', engine: 'kokoro', modelName: 'kokoro-cpu' },
+  { value: 'kokoro:francis-ft', label: 'Kokoro 82M (Francis FT)', engine: 'kokoro', modelName: 'kokoro-francis-ft' },
+  { value: 'kokoro:francis-ft-cpu', label: 'Kokoro 82M CPU (Francis FT)', engine: 'kokoro', modelName: 'kokoro-francis-ft-cpu' },
   {
     value: 'omnivoice',
     label: 'OmniVoice (non-commercial)',
@@ -94,6 +103,18 @@ const ENGINE_OPTIONS = [
     engine: 'zonos3',
     modelName: 'zonos3-mini-cpu',
   },
+  {
+    value: 'pocket_tts',
+    label: 'Pocket TTS (CPU)',
+    engine: 'pocket_tts',
+    modelName: 'pocket-tts',
+  },
+  {
+    value: 'gpt_sovits',
+    label: 'GPT-SoVITS (api_v2)',
+    engine: 'gpt_sovits',
+    modelName: 'gpt-sovits',
+  },
 ] as const;
 
 const ENGINE_DESCRIPTIONS: Record<string, string> = {
@@ -109,10 +130,12 @@ const ENGINE_DESCRIPTIONS: Record<string, string> = {
   breeze: 'EN/ZH cloning, voice direction & vocal tags. Non-commercial weights only',
   velvet: 'Lightweight 1-step flow-matching, fast CPU/GPU cloning',
   zonos3: '100M active MoE, 44.1kHz, 65 emotion/style steering vectors',
+  pocket_tts: 'Kyutai ~100M, CPU realtime, zero-shot cloning (requires HF token for cloning)',
+  gpt_sovits: 'External api_v2.py server (v2/v2Pro/v3/v4), cloning & emotion ref swap',
 };
 
 /** Engines that only support English and should force language to 'en' on select. */
-const ENGLISH_ONLY_ENGINES = new Set(['luxtts', 'chatterbox_turbo', 'velvet']);
+const ENGLISH_ONLY_ENGINES = new Set(['luxtts', 'chatterbox_turbo', 'velvet', 'pocket_tts']);
 
 /** Engines that support cloned (reference audio) profiles. */
 const CLONING_ENGINES = new Set([
@@ -125,6 +148,8 @@ const CLONING_ENGINES = new Set([
   'breeze',
   'velvet',
   'zonos3',
+  'pocket_tts',
+  'gpt_sovits',
 ]);
 
 /** Engines that synthesise a voice from a written description. */
@@ -142,6 +167,9 @@ function getSelectValue(engine: string, modelSize?: string): string {
   if (engine === 'breeze') return `breeze:${modelSize || 'eager'}`;
   if (engine === 'velvet') return `velvet:${modelSize || 'small'}`;
   if (engine === 'zonos3') return `zonos3:${modelSize === 'mini-cpu' ? 'mini-cpu' : 'mini'}`;
+  if (engine === 'kokoro') {
+    return `kokoro:${modelSize === 'francis-ft-cpu' ? 'francis-ft-cpu' : modelSize === 'francis-ft' ? 'francis-ft' : modelSize === 'cpu' ? 'cpu' : 'default'}`;
+  }
   return engine;
 }
 
@@ -149,7 +177,7 @@ export function applyEngineSelection(form: UseFormReturn<GenerationFormValues>, 
   if (value.startsWith('qwen_custom_voice:')) {
     const [, modelSize] = value.split(':');
     form.setValue('engine', 'qwen_custom_voice');
-    form.setValue('modelSize', modelSize as '1.7B' | '0.6B');
+    form.setValue('modelSize', modelSize as '1.7B' | '0.6B' | '0.6B-francis');
     const currentLang = form.getValues('language');
     const available = getLanguageOptionsForEngine('qwen_custom_voice');
     if (!available.some((l) => l.value === currentLang)) {
@@ -199,6 +227,15 @@ export function applyEngineSelection(form: UseFormReturn<GenerationFormValues>, 
     form.setValue('modelSize', modelSize as 'mini' | 'mini-cpu');
     const currentLang = form.getValues('language');
     const available = getLanguageOptionsForEngine('zonos3');
+    if (!available.some((l) => l.value === currentLang)) {
+      form.setValue('language', available[0]?.value ?? 'en');
+    }
+  } else if (value.startsWith('kokoro:')) {
+    const [, modelSize] = value.split(':');
+    form.setValue('engine', 'kokoro');
+    form.setValue('modelSize', modelSize as 'default' | 'cpu' | 'francis-ft' | 'francis-ft-cpu');
+    const currentLang = form.getValues('language');
+    const available = getLanguageOptionsForEngine('kokoro');
     if (!available.some((l) => l.value === currentLang)) {
       form.setValue('language', available[0]?.value ?? 'en');
     }

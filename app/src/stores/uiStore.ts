@@ -55,8 +55,8 @@ interface UIStore {
   setSelectedEngine: (engine: string) => void;
 
   // Model size the generation form starts with, e.g. the starter tier's size after setup
-  selectedModelSize: '1.7B' | '0.6B' | '1B' | '3B' | 'eager' | 'fast' | 'small' | 'mini' | 'mini-cpu' | null;
-  setSelectedModelSize: (size: '1.7B' | '0.6B' | '1B' | '3B' | 'eager' | 'fast' | 'small' | 'mini' | 'mini-cpu' | null) => void;
+  selectedModelSize: '1.7B' | '0.6B' | '0.6B-francis' | '1B' | '3B' | 'eager' | 'fast' | 'small' | 'mini' | 'mini-cpu' | 'default' | 'cpu' | 'francis-ft' | 'francis-ft-cpu' | null;
+  setSelectedModelSize: (size: '1.7B' | '0.6B' | '0.6B-francis' | '1B' | '3B' | 'eager' | 'fast' | 'small' | 'mini' | 'mini-cpu' | 'default' | 'cpu' | 'francis-ft' | 'francis-ft-cpu' | null) => void;
 
   // TTS model_name the generate form would use (drives Speech readiness)
   selectedSpeechModel: string;

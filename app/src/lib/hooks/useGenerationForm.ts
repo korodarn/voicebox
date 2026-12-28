@@ -16,7 +16,7 @@ const generationSchema = z.object({
   text: z.string().min(1, '').max(50000),
   language: z.enum(LANGUAGE_CODES as [LanguageCode, ...LanguageCode[]]),
   seed: z.number().int().optional(),
-  modelSize: z.enum(['1.7B', '0.6B', '1B', '3B', 'eager', 'fast', 'small', 'mini', 'mini-cpu']).optional(),
+  modelSize: z.enum(['1.7B', '0.6B', '0.6B-francis', '1B', '3B', 'eager', 'fast', 'small', 'mini', 'mini-cpu', 'default', 'cpu', 'francis-ft', 'francis-ft-cpu']).optional(),
   instruct: z.string().max(500).optional(),
   engine: z
     .enum([
@@ -32,6 +32,8 @@ const generationSchema = z.object({
       'breeze',
       'velvet',
       'zonos3',
+      'pocket_tts',
+      'gpt_sovits',
     ])
     .optional(),
   personality: z.boolean().optional(),
@@ -92,7 +94,8 @@ export function useGenerationForm(options: UseGenerationFormOptions = {}) {
         engine === 'tada' ||
         engine === 'breeze' ||
         engine === 'velvet' ||
-        engine === 'zonos3';
+        engine === 'zonos3' ||
+        engine === 'kokoro';
       const supportsInstruct = engineSupportsInstruct(engine);
       const effectsChain = options.getEffectsChain?.();
       // This now returns immediately with status="generating"

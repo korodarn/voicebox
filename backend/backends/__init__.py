@@ -268,6 +268,8 @@ TTS_ENGINES = {
     "breeze": "Breeze TTS 2",
     "velvet": "VelvetVoice",
     "zonos3": "ZONOS3-Mini",
+    "pocket_tts": "Pocket TTS",
+    "gpt_sovits": "GPT-SoVITS",
 }
 
 LLM_ENGINES = {
@@ -352,6 +354,17 @@ def _get_qwen_custom_voice_configs() -> list[ModelConfig]:
             size_mb=1200,
             supports_instruct=True,
             languages=["zh", "en", "ja", "ko", "de", "fr", "ru", "pt", "es", "it"],
+        ),
+        ModelConfig(
+            model_name="qwen-custom-voice-0.6B-francis",
+            display_name="Qwen3-TTS 0.6B (Francis FT)",
+            engine="qwen_custom_voice",
+            hf_repo_id="Qwen/Qwen3-TTS-12Hz-0.6B-Base",
+            licence="Apache-2.0",
+            model_size="0.6B-francis",
+            size_mb=1200,
+            supports_instruct=True,
+            languages=["en"],
         ),
     ]
 
@@ -478,8 +491,39 @@ def _get_non_qwen_tts_configs() -> list[ModelConfig]:
             engine="kokoro",
             hf_repo_id="hexgrad/Kokoro-82M",
             licence="Apache-2.0",
+            model_size="default",
             size_mb=350,
             languages=["en", "es", "fr", "hi", "it", "pt", "ja", "zh"],
+        ),
+        ModelConfig(
+            model_name="kokoro-cpu",
+            display_name="Kokoro 82M CPU",
+            engine="kokoro",
+            hf_repo_id="hexgrad/Kokoro-82M",
+            licence="Apache-2.0",
+            model_size="cpu",
+            size_mb=350,
+            languages=["en", "es", "fr", "hi", "it", "pt", "ja", "zh"],
+        ),
+        ModelConfig(
+            model_name="kokoro-francis-ft",
+            display_name="Kokoro 82M (Francis FT)",
+            engine="kokoro",
+            hf_repo_id="hexgrad/Kokoro-82M",
+            licence="Apache-2.0",
+            model_size="francis-ft",
+            size_mb=350,
+            languages=["en"],
+        ),
+        ModelConfig(
+            model_name="kokoro-francis-ft-cpu",
+            display_name="Kokoro 82M CPU (Francis FT)",
+            engine="kokoro",
+            hf_repo_id="hexgrad/Kokoro-82M",
+            licence="Apache-2.0",
+            model_size="francis-ft-cpu",
+            size_mb=350,
+            languages=["en"],
         ),
         ModelConfig(
             model_name="omnivoice",
@@ -611,6 +655,25 @@ def _get_non_qwen_tts_configs() -> list[ModelConfig]:
                 "sv",
                 "tr",
             ],
+        ),
+        ModelConfig(
+            model_name="pocket-tts",
+            display_name="Pocket TTS (~100M CPU, Kyutai)",
+            engine="pocket_tts",
+            hf_repo_id="kyutai/pocket-tts",
+            licence="CC-BY-4.0",
+            size_mb=250,
+            languages=["en"],
+        ),
+        ModelConfig(
+            model_name="gpt-sovits",
+            display_name="GPT-SoVITS (api_v2 server, v2/v2Pro/v3/v4)",
+            engine="gpt_sovits",
+            hf_repo_id="lj1995/GPT-SoVITS",
+            licence="MIT",
+            size_mb=0,
+            supports_instruct=True,
+            languages=["en", "zh", "ja", "ko"],
         ),
         ModelConfig(
             model_name="velvet-small",
@@ -866,7 +929,7 @@ async def load_engine_model(engine: str, model_size: str = "default") -> None:
     backend = get_tts_backend_for_engine(engine)
     if engine in ("qwen", "qwen_custom_voice"):
         load = partial(backend.load_model_async, model_size)
-    elif engine in ("tada", "breeze", "velvet", "zonos3"):
+    elif engine in ("tada", "breeze", "velvet", "zonos3", "kokoro"):
         load = partial(backend.load_model, model_size)
     else:
         load = backend.load_model
@@ -965,7 +1028,7 @@ def unload_model_by_config(config: ModelConfig) -> bool:
             return True
         return False
 
-    if config.engine in ("qwen_custom_voice", "tada", "breeze", "velvet", "zonos3"):
+    if config.engine in ("qwen_custom_voice", "tada", "breeze", "velvet", "zonos3", "kokoro"):
         backend = get_tts_backend_for_engine(config.engine)
         loaded_size = getattr(backend, "_current_model_size", None) or getattr(backend, "model_size", None)
         if backend.is_loaded() and loaded_size == config.model_size:
@@ -1116,7 +1179,7 @@ def check_model_loaded(config: ModelConfig) -> bool:
             loaded_size = getattr(tts_model, "_current_model_size", None) or getattr(tts_model, "model_size", None)
             return tts_model.is_loaded() and loaded_size == config.model_size
 
-        if config.engine in ("qwen_custom_voice", "tada", "breeze", "velvet", "zonos3"):
+        if config.engine in ("qwen_custom_voice", "tada", "breeze", "velvet", "zonos3", "kokoro"):
             backend = get_tts_backend_for_engine(config.engine)
             loaded_size = getattr(backend, "_current_model_size", None) or getattr(backend, "model_size", None)
             return backend.is_loaded() and loaded_size == config.model_size
@@ -1138,7 +1201,7 @@ def get_model_load_func(config: ModelConfig):
     if config.engine == "qwen":
         return lambda: tts.get_tts_model().load_model(config.model_size)
 
-    if config.engine in ("qwen_custom_voice", "tada", "breeze", "velvet", "zonos3"):
+    if config.engine in ("qwen_custom_voice", "tada", "breeze", "velvet", "zonos3", "kokoro"):
         return lambda: get_tts_backend_for_engine(config.engine).load_model(config.model_size)
 
     if config.engine == "qwen_llm":
@@ -1241,6 +1304,14 @@ def get_tts_backend_for_engine(engine: str) -> TTSBackend:
             from .zonos3_backend import Zonos3TTSBackend
 
             backend = Zonos3TTSBackend()
+        elif engine == "pocket_tts":
+            from .pocket_backend import PocketTTSBackend
+
+            backend = PocketTTSBackend()
+        elif engine == "gpt_sovits":
+            from .gpt_sovits_backend import GPTSoVITSBackend
+
+            backend = GPTSoVITSBackend()
         elif engine == "qwen_custom_voice":
             from .qwen_custom_voice_backend import QwenCustomVoiceBackend
 

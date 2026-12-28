@@ -70,7 +70,7 @@ export interface GenerationRequest {
   text: string;
   language: LanguageCode;
   seed?: number;
-  model_size?: '1.7B' | '0.6B' | '1B' | '3B' | 'eager' | 'fast' | 'small' | 'mini' | 'mini-cpu';
+  model_size?: '1.7B' | '0.6B' | '0.6B-francis' | '1B' | '3B' | 'eager' | 'fast' | 'small' | 'mini' | 'mini-cpu' | 'default' | 'cpu' | 'francis-ft' | 'francis-ft-cpu';
   engine?:
     | 'qwen'
     | 'qwen_custom_voice'
@@ -83,7 +83,9 @@ export interface GenerationRequest {
     | 'omnivoice'
     | 'breeze'
     | 'velvet'
-    | 'zonos3';
+    | 'zonos3'
+    | 'pocket_tts'
+    | 'gpt_sovits';
   instruct?: string;
   /** When true and the profile has a personality prompt, input text is rewritten in-character before TTS. */
   personality?: boolean;

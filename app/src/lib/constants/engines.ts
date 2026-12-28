@@ -17,6 +17,7 @@ export const INSTRUCT_ENGINES: ReadonlySet<string> = new Set([
   'omnivoice',
   'breeze',
   'zonos3',
+  'gpt_sovits',
 ]);
 
 /** Whether the given engine should show and forward the instruct field. */
@@ -32,7 +33,13 @@ export function ttsModelName(engine: string | undefined, modelSize: string | und
     case 'tada':
       return modelSize === '3B' ? 'tada-3b-ml' : 'tada-1b';
     case 'kokoro':
-      return 'kokoro';
+      return modelSize === 'francis-ft-cpu'
+        ? 'kokoro-francis-ft-cpu'
+        : modelSize === 'francis-ft'
+          ? 'kokoro-francis-ft'
+          : modelSize === 'cpu'
+            ? 'kokoro-cpu'
+            : 'kokoro';
     case 'qwen_voice_design':
       return 'qwen-voice-design-1.7B';
     case 'omnivoice':
@@ -43,8 +50,12 @@ export function ttsModelName(engine: string | undefined, modelSize: string | und
       return modelSize === 'mini' ? 'velvet-mini' : 'velvet-small';
     case 'zonos3':
       return modelSize === 'mini-cpu' ? 'zonos3-mini-cpu' : 'zonos3-mini';
+    case 'pocket_tts':
+      return 'pocket-tts';
+    case 'gpt_sovits':
+      return 'gpt-sovits';
     case 'qwen_custom_voice':
-      return `qwen-custom-voice-${modelSize === '0.6B' ? '0.6B' : '1.7B'}`;
+      return `qwen-custom-voice-${modelSize === '0.6B-francis' ? '0.6B-francis' : modelSize === '0.6B' ? '0.6B' : '1.7B'}`;
     default:
       return `qwen-tts-${modelSize === '0.6B' ? '0.6B' : '1.7B'}`;
   }

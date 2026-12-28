@@ -532,3 +532,35 @@ async def delete_model(model_name: str):
         raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to delete model: {str(e)}")
+
+
+@router.get("/models/pocket-tts/settings")
+async def get_pocket_tts_settings():
+    """Return current Pocket TTS decode preset and available presets."""
+    from ..backends import get_tts_backend_for_engine
+    from ..backends.pocket_backend import POCKET_DECODE_PRESETS
+
+    backend = get_tts_backend_for_engine("pocket_tts")
+    return {
+        **backend.get_decode_settings(),
+        "presets": [
+            {"steps": k, "temp": v["temp"], "noise_clamp": v["noise_clamp"], "label": v["label"]}
+            for k, v in sorted(POCKET_DECODE_PRESETS.items())
+        ],
+    }
+
+
+@router.post("/models/pocket-tts/settings")
+async def update_pocket_tts_settings(payload: dict):
+    """Update Pocket TTS decode steps preset (1, 4, or 8)."""
+    from ..backends import get_tts_backend_for_engine
+
+    steps = payload.get("decode_steps")
+    if not isinstance(steps, int):
+        raise HTTPException(status_code=400, detail="decode_steps must be an integer (1, 4, or 8)")
+    backend = get_tts_backend_for_engine("pocket_tts")
+    try:
+        updated = backend.set_decode_steps(steps)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    return updated

@@ -88,6 +88,8 @@ const DEFAULT_ENGINE_OPTIONS = [
   { value: 'breeze', label: 'Breeze TTS 2 (non-commercial)' },
   { value: 'velvet', label: 'VelvetVoice' },
   { value: 'zonos3', label: 'ZONOS3-Mini' },
+  { value: 'pocket_tts', label: 'Pocket TTS (CPU)' },
+  { value: 'gpt_sovits', label: 'GPT-SoVITS (api_v2)' },
 ] as const;
 
 function makeProfileSchema(t: (key: string) => string) {

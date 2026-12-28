@@ -128,6 +128,24 @@ const INSTRUCT_GUIDES: Record<string, InstructGuide> = {
       { label: 'Serious', value: 'Serious, measured news-anchor delivery' },
     ],
   },
+  gpt_sovits: {
+    title: 'GPT-SoVITS Emotion Reference Swap',
+    summary:
+      'GPT-SoVITS transfers emotion from the reference audio clip. Enter a WAV path or a mood keyword matching samples/Francis_emotions/francis_<mood>.wav to swap the reference clip for this line.',
+    syntax: 'happy_warm   (or /path/to/emotion_ref.wav)',
+    notes: [
+      'Requires GPT-SoVITS api_v2.py running at http://127.0.0.1:9880 (override with GPT_SOVITS_URL).',
+      'Leave blank to use the selected voice profile’s default reference clip and transcript.',
+    ],
+    examples: [
+      { label: 'Neutral', value: 'neutral' },
+      { label: 'Happy / Warm', value: 'happy_warm' },
+      { label: 'Excited', value: 'excited' },
+      { label: 'Calm / Soft', value: 'calm_soft' },
+      { label: 'Angry / Sharp', value: 'angry_sharp' },
+      { label: 'Whisper', value: 'whisper' },
+    ],
+  },
 };
 
 export function getInstructGuide(engine: string | undefined): InstructGuide | null {

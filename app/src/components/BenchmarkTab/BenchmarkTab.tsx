@@ -35,6 +35,8 @@ const MATRIX_OPTIONS: MatrixOption[] = [
   { id: 'velvet:mini', label: 'VelvetVoice Mini', target: { engine: 'velvet', model_size: 'mini' } },
   { id: 'zonos3:mini', label: 'ZONOS3-Mini (GPU)', target: { engine: 'zonos3', model_size: 'mini' } },
   { id: 'zonos3:mini-cpu', label: 'ZONOS3-Mini (CPU)', target: { engine: 'zonos3', model_size: 'mini-cpu' } },
+  { id: 'pocket_tts', label: 'Pocket TTS (CPU)', target: { engine: 'pocket_tts' } },
+  { id: 'gpt_sovits', label: 'GPT-SoVITS (api_v2)', target: { engine: 'gpt_sovits' } },
   { id: 'breeze:eager', label: 'Breeze TTS 2 (Eager)', target: { engine: 'breeze', model_size: 'eager' } },
   { id: 'breeze:fast', label: 'Breeze TTS 2 (Fast)', target: { engine: 'breeze', model_size: 'fast' } },
   { id: 'chatterbox', label: 'Chatterbox', target: { engine: 'chatterbox' } },
@@ -42,16 +44,20 @@ const MATRIX_OPTIONS: MatrixOption[] = [
   { id: 'tada:1B', label: 'TADA 1B', target: { engine: 'tada', model_size: '1B' } },
   { id: 'tada:3B', label: 'TADA 3B', target: { engine: 'tada', model_size: '3B' } },
   { id: 'omnivoice', label: 'OmniVoice', target: { engine: 'omnivoice' } },
-  { id: 'kokoro', label: 'Kokoro 82M (Preset)', target: { engine: 'kokoro' } },
+  { id: 'kokoro:default', label: 'Kokoro 82M (GPU)', target: { engine: 'kokoro', model_size: 'default' } },
+  { id: 'kokoro:cpu', label: 'Kokoro 82M (CPU)', target: { engine: 'kokoro', model_size: 'cpu' } },
+  { id: 'kokoro:francis-ft', label: 'Kokoro 82M (Francis FT, GPU)', target: { engine: 'kokoro', model_size: 'francis-ft' } },
+  { id: 'kokoro:francis-ft-cpu', label: 'Kokoro 82M (Francis FT, CPU)', target: { engine: 'kokoro', model_size: 'francis-ft-cpu' } },
   { id: 'qwen_custom_voice:1.7B', label: 'Qwen CustomVoice 1.7B', target: { engine: 'qwen_custom_voice', model_size: '1.7B' } },
   { id: 'qwen_custom_voice:0.6B', label: 'Qwen CustomVoice 0.6B', target: { engine: 'qwen_custom_voice', model_size: '0.6B' } },
+  { id: 'qwen_custom_voice:0.6B-francis', label: 'Qwen3-TTS 0.6B (Francis FT)', target: { engine: 'qwen_custom_voice', model_size: '0.6B-francis' } },
   { id: 'qwen_voice_design', label: 'Qwen VoiceDesign 1.7B', target: { engine: 'qwen_voice_design' } },
 ];
 
 type WhisperModelSize = 'base' | 'small' | 'medium' | 'large' | 'turbo';
 type BenchmarkMode = 'models' | 'instruct';
 
-const CLONE_AND_INSTRUCT_ENGINES = new Set(['zonos3', 'breeze', 'omnivoice']);
+const CLONE_AND_INSTRUCT_ENGINES = new Set(['zonos3', 'breeze', 'omnivoice', 'gpt_sovits']);
 
 const DEFAULT_INSTRUCT_ROWS: string[] = [
   '',
