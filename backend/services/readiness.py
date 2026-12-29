@@ -36,6 +36,10 @@ CAPABILITY_LABELS = {
 
 def config_is_downloaded(cfg) -> bool:
     """Same rule as /models/status: main repo plus any auxiliary repos."""
+    # External HTTP adapter (api_v2.py) has no local HF weights to download.
+    if cfg.engine == "gpt_sovits":
+        return True
+
     from ..backends.base import ANY_WEIGHT_EXTENSIONS, is_model_cached
 
     return all(
@@ -82,7 +86,7 @@ def model_capability(capability: str, cfg, *, loading: Optional[set[str]] = None
         "display_name": cfg.display_name,
         "size_mb": cfg.size_mb or None,
         "progress": None,
-        "remote": False,
+        "remote": cfg.engine == "gpt_sovits",
         "reason": None,
         "fix": None,
     }

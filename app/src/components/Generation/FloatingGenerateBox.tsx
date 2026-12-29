@@ -26,7 +26,7 @@ import { useToast } from '@/components/ui/use-toast';
 import { apiClient } from '@/lib/api/client';
 import { engineSupportsInstruct, ttsModelName } from '@/lib/constants/engines';
 import { getLanguageOptionsForEngine, type LanguageCode } from '@/lib/constants/languages';
-import { useGenerationForm } from '@/lib/hooks/useGenerationForm';
+import { type GenerationFormValues, useGenerationForm } from '@/lib/hooks/useGenerationForm';
 import { useProfile, useProfiles } from '@/lib/hooks/useProfiles';
 import { isCapabilityUsable, useReadiness } from '@/lib/hooks/useReadiness';
 import { useStory } from '@/lib/hooks/useStories';
@@ -189,6 +189,12 @@ export function FloatingGenerateBox({
     const engine = selectedProfile?.default_engine ?? selectedProfile?.preset_engine;
     if (engine) {
       form.setValue('engine', engine as EngineValue);
+      if (selectedProfile?.default_model_size) {
+        form.setValue(
+          'modelSize',
+          selectedProfile.default_model_size as GenerationFormValues['modelSize'],
+        );
+      }
     } else if (
       selectedProfile &&
       selectedProfile.voice_type !== 'preset' &&

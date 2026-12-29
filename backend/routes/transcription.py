@@ -38,7 +38,7 @@ async def transcribe_audio(
     stt_path = tmp_path
     try:
         from ..utils.audio import load_audio, save_audio
-        from ..backends import WHISPER_HF_REPOS, load_stt_model
+        from ..backends import STT_MODEL_SIZES, load_stt_model, stt_language_error, stt_model_loaded, stt_model_name
 
         audio, sr = await asyncio.to_thread(load_audio, tmp_path)
         duration = len(audio) / sr
@@ -57,16 +57,18 @@ async def transcribe_audio(
         whisper_model = transcribe.get_whisper_model()
         model_size = model if model else whisper_model.model_size
 
-        valid_sizes = list(WHISPER_HF_REPOS.keys())
-        if model_size not in valid_sizes:
+        if model_size not in STT_MODEL_SIZES:
             raise HTTPException(
                 status_code=400,
-                detail=f"Invalid model size '{model_size}'. Must be one of: {', '.join(valid_sizes)}",
+                detail=f"Invalid model size '{model_size}'. Must be one of: {', '.join(STT_MODEL_SIZES)}",
             )
+        language_problem = stt_language_error(model_size, language)
+        if language_problem:
+            raise HTTPException(status_code=400, detail=language_problem)
 
-        already_loaded = whisper_model.is_loaded() and whisper_model.model_size == model_size
+        already_loaded = stt_model_loaded(whisper_model, model_size)
         if not already_loaded and not whisper_model._is_model_cached(model_size):
-            progress_model_name = f"whisper-{model_size}"
+            progress_model_name = stt_model_name(model_size)
             task_manager = get_task_manager()
 
             async def download_whisper_background():
@@ -82,7 +84,7 @@ async def transcribe_audio(
             raise HTTPException(
                 status_code=202,
                 detail={
-                    "message": f"Whisper model {model_size} is being downloaded. Please wait and try again.",
+                    "message": f"Speech recognition model {model_size} is being downloaded. Please wait and try again.",
                     "model_name": progress_model_name,
                     "downloading": True,
                 },

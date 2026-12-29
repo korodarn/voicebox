@@ -99,6 +99,9 @@ httpx>=0.27.0
 # voicebox_speak / voicebox_transcribe / voicebox_list_captures / voicebox_list_profiles
 fastmcp>=3.0,<4.0
 sse-starlette>=2.0
+# fastapi's telemetry (fastapi/telemetry/_asgi.py) calls _logs.get_logger with
+# a signature opentelemetry-api 1.46.0 rejects; 1.45.x is what release builds ran.
+opentelemetry-api>=1.20.0,<1.46
 
 # Utilities
 python-multipart>=0.0.6
@@ -107,3 +110,7 @@ Pillow>=10.0.0
 # ZONOS3-Mini (vendored plain-PyTorch reference runtime in backend/vendor/zonos3)
 # Rust text normalizer wheel (MIT/Apache); DAC is covered by backend/utils/dac_shim.py.
 zyphra-textnorm==0.3.2
+
+# Parakeet TDT 0.6B v3 speech-to-text on ONNX Runtime (CPU, MIT)
+onnxruntime>=1.20
+onnx-asr==0.13.0

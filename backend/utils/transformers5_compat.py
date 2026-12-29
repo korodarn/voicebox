@@ -27,6 +27,7 @@ each half no-ops when the running transformers already handles the case.
 
 import logging
 import sys
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +43,7 @@ def install() -> None:
 
     install_higgs_audio_tokenizer()
     patch_extra_special_tokens()
+    patch_rope_parameters()
     _installed = True
 
 
@@ -178,3 +180,59 @@ def _attribute_name(token: str) -> str:
         stem = stem.replace(delimiter, "")
     stem = "".join(char if char.isalnum() else "_" for char in stem).strip("_").lower()
     return f"{stem or 'extra'}_token"
+
+
+# ---------------------------------------------------------------------------
+# 3. rope_parameters -> rope_theta / rope_scaling
+# ---------------------------------------------------------------------------
+
+
+def patch_rope_parameters() -> bool:
+    """Promote transformers 5.x ``rope_parameters`` onto 4.57.x configs.
+
+    Transformers 5.x serialises rotary embedding settings inside a
+    ``rope_parameters`` dict (for example
+    ``{"rope_theta": 1000000, "rope_type": "default"}``) instead of top-level
+    ``rope_theta`` and ``rope_scaling`` fields. On 4.57.6, model configs such
+    as ``Qwen3Config`` ignore ``rope_parameters`` and silently fall back to
+    ``rope_theta = 10000.0``, which corrupts rotary frequencies on longer
+    sequences like OmniVoice voice cloning (jamiepine/voicebox#1240).
+
+    Wrapping ``PretrainedConfig.__init__`` ensures every config subclass
+    (including nested ``llm_config`` sub-configs) receives the checkpoint's
+    ``rope_theta`` and non-default ``rope_scaling`` before its rotary
+    embeddings are built. No-ops on transformers 5.x, which handles
+    ``rope_parameters`` natively via ``standardize_rope_params``.
+
+    Returns:
+        True if the wrapper was installed, False if it was already there or
+        the running transformers already handles ``rope_parameters`` natively.
+    """
+    from transformers.configuration_utils import PretrainedConfig
+
+    if hasattr(PretrainedConfig, "standardize_rope_params"):
+        logger.debug("transformers natively handles rope_parameters, skipping patch")
+        return False
+
+    original = PretrainedConfig.__init__
+    if getattr(original, "_voicebox_rope_patched", False):
+        return False
+
+    def patched(self: Any, *args: Any, **kwargs: Any) -> None:
+        original(self, *args, **kwargs)
+        rope_params = getattr(self, "rope_parameters", None)
+        if not isinstance(rope_params, dict):
+            return
+        theta = rope_params.get("rope_theta")
+        if theta is not None:
+            self.rope_theta = float(theta)
+        rope_type = rope_params.get("rope_type")
+        if getattr(self, "rope_scaling", None) is None and rope_type not in (None, "default"):
+            self.rope_scaling = {k: v for k, v in rope_params.items() if k != "rope_theta"}
+
+    patched._voicebox_rope_patched = True
+    patched.__wrapped__ = original
+    PretrainedConfig.__init__ = patched
+
+    logger.debug("installed rope_parameters -> rope_theta/rope_scaling wrapper")
+    return True

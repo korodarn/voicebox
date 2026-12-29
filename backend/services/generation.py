@@ -67,6 +67,26 @@ def _get_peak_vram_mb() -> float | None:
     return None
 
 
+def is_gpu_out_of_memory(exc: BaseException) -> bool:
+    """True for CUDA/XPU/MPS out-of-memory errors, without importing torch."""
+    if type(exc).__name__ == "OutOfMemoryError":
+        return True
+    message = str(exc).lower()
+    return "out of memory" in message and ("cuda" in message or "gpu" in message or "mps" in message)
+
+
+def describe_generation_error(exc: BaseException, engine: str, model_size: Optional[str]) -> str:
+    """Error text stored on a failed generation; GPU OOM gets an actionable hint."""
+    if not is_gpu_out_of_memory(exc):
+        return str(exc)
+    hint = "Your GPU ran out of memory while loading or running this model."
+    if engine in ("qwen", "qwen_custom_voice") and model_size == "1.7B":
+        hint += " Switch to the 0.6B model, which needs far less memory, or close other apps that use the GPU."
+    else:
+        hint += " Pick a smaller model, close other apps that use the GPU, or switch to CPU in Settings → GPU."
+    return f"{hint} ({str(exc).splitlines()[0] if str(exc).strip() else type(exc).__name__})"
+
+
 async def run_generation(
     *,
     generation_id: str,
@@ -237,7 +257,7 @@ async def run_generation(
             generation_id=generation_id,
             status="failed",
             db=bg_db,
-            error=str(e),
+            error=describe_generation_error(e, engine, model_size),
         )
         _notify_speak_end(generation_id, status="failed")
     else:

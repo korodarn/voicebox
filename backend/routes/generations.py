@@ -53,6 +53,28 @@ def _resolve_generation_engine(data: models.GenerationRequest, profile) -> str:
     return data.engine or profiles.default_engine_for_profile(profile)
 
 
+def _resolve_generation_model_size(
+    data: models.GenerationRequest,
+    profile,
+    engine: str,
+) -> str | None:
+    """Size for *engine*: explicit request size, else profile's pinned size
+    when *engine* ships it, else the engine's first registered variant."""
+    from ..backends import engine_has_model_sizes, get_tts_model_configs
+
+    if not engine_has_model_sizes(engine):
+        return None
+    valid_sizes = [c.model_size for c in get_tts_model_configs() if c.engine == engine]
+    if "model_size" in data.model_fields_set and data.model_size in valid_sizes:
+        return data.model_size
+    pinned = getattr(profile, "default_model_size", None)
+    if pinned and pinned in valid_sizes:
+        return pinned
+    if data.model_size in valid_sizes:
+        return data.model_size
+    return valid_sizes[0]
+
+
 @router.post(
     "/generate",
     response_model=models.GenerationResponse,
@@ -86,11 +108,7 @@ async def generate_speech(
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
-    if engine_has_model_sizes(engine):
-        valid_sizes = [c.model_size for c in get_tts_model_configs() if c.engine == engine]
-        model_size = data.model_size if data.model_size in valid_sizes else valid_sizes[0]
-    else:
-        model_size = None
+    model_size = _resolve_generation_model_size(data, profile, engine)
 
     if data.require_downloaded:
         from ..services.readiness import require_speech_model_downloaded

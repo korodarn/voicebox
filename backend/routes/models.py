@@ -363,12 +363,16 @@ async def get_model_status():
             # (e.g. Chatterbox MLX's S3 tokenizer) is only downloaded once
             # those are present too, matching the backend's own cache check.
             repo_id = config["hf_repo_id"]
-            downloaded = all(
-                is_model_cached(repo, weight_extensions=ANY_WEIGHT_EXTENSIONS)
-                for repo in (repo_id, *config["aux_hf_repo_ids"])
-            )
+            if config["engine"] == "gpt_sovits":
+                # External HTTP adapter (api_v2.py) — no local HF cache weights.
+                downloaded = True
+            else:
+                downloaded = all(
+                    is_model_cached(repo, weight_extensions=ANY_WEIGHT_EXTENSIONS)
+                    for repo in (repo_id, *config["aux_hf_repo_ids"])
+                )
 
-            if downloaded:
+            if downloaded and config["engine"] != "gpt_sovits":
                 try:
                     cached_repo = (
                         next((r for r in cache_info.repos if r.repo_id == repo_id), None) if cache_info else None

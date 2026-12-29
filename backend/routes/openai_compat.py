@@ -270,7 +270,11 @@ def resolve_model(model: str, profile) -> tuple[str, str | None]:
 
     if not engine_has_model_sizes(engine):
         return engine, None
-    # Bare engine name: the first registered variant is that engine's default size.
+    # Alias or bare engine name: the profile's pinned size wins when this
+    # engine ships it; otherwise the first registered variant is the default.
+    pinned = getattr(profile, "default_model_size", None)
+    if pinned and profiles.model_size_valid_for_engine(engine, pinned):
+        return engine, pinned
     default_cfg = next(c for c in get_tts_model_configs() if c.engine == engine)
     return engine, default_cfg.model_size
 
@@ -655,13 +659,18 @@ async def _create_transcription(request: Request) -> Response:
             code="unsupported_file",
         )
 
+    from ..backends import stt_language_error, stt_model_loaded, stt_model_name
+
     whisper = transcribe_service.get_whisper_model()
     model_size = resolve_stt_model(model, whisper.model_size)
-    if not (whisper.is_loaded() and whisper.model_size == model_size) and not whisper._is_model_cached(model_size):
+    language_problem = stt_language_error(model_size, language)
+    if language_problem:
+        raise OpenAIError(400, language_problem, param="language", code="unsupported_language")
+    if not stt_model_loaded(whisper, model_size) and not whisper._is_model_cached(model_size):
         raise OpenAIError(
             400,
-            f"Whisper model '{model_size}' is not downloaded yet. Download it in Voicebox → Models, "
-            f'or POST /models/download with {{"model_name": "whisper-{model_size}"}}.',
+            f"Transcription model '{model_size}' is not downloaded yet. Download it in Voicebox → Models, "
+            f'or POST /models/download with {{"model_name": "{stt_model_name(model_size)}"}}.',
             param="model",
             code="model_not_downloaded",
         )
